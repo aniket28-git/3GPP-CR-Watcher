@@ -178,6 +178,7 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         con = db()
         try:
             revs, events = q.cr_history(con, spec, cr_no)
+            covers = q.covers_for(con, spec, cr_no)      # Phase 7: {rev: cover sheet}
             related, tags = [], {"generation": [], "layer": [], "feature": []}
             if revs:
                 rules = TagRules(state["cfg"].tag_rules)
@@ -188,7 +189,8 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         if not revs:
             abort(404)
         return render_template("cr_detail.html", spec=spec, cr_no=cr_no, revs=revs, events=events,
-                               related=related, tags=tags,
+                               related=related, tags=tags, covers=covers,
+                               readable_revs=[rev for rev, c in covers.items() if c["readable"]],
                                portal_url=build_url(spec, state["cfg"].release_ids, 0))
 
     # ---- settings ------------------------------------------------------------------------------

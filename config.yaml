@@ -51,3 +51,11 @@ max_pages_per_spec: 80 # safety stop; 24.501 Rel-18+ is ~27 pages today
 #     "36.": [LTE]
 #     "24.501": [NR]
 #     "24.301": [LTE]
+
+# --- Phase 7: cover sheets ----------------------------------------------------
+# For every new or revised CR, download its WG TDoc (zip, cached in data/cache/tdocs)
+# and store reason, summary, consequences, clauses, other specs and impact analysis.
+enrich_covers: true
+# Legacy .doc cover sheets need LibreOffice. null = find soffice on PATH or in
+# C:\Program Files\LibreOffice. Without it those CRs show "not available".
+soffice_path: null

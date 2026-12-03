@@ -1,0 +1,258 @@
+Phase 7 spike, 2026-12-03 22:24
+soffice on PATH: no
+
+== RAN2 / 38.331: 38.331 CR5618 rev 2 - Corrections on eventD2 (Rel-19)
+R2-2509476: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2509476
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/TSGR2_132/Docs/R2-2509476.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 78607
+    member R2-2509476.docx  (82922 bytes)
+    tables in document: 15; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  |  | CR |  | rev | 2 | Current version: |  | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== RAN2 / L2 or 38.300: 38.323 CR0151 rev 1 - XR PDCP corrections
+R2-2509472: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2509472
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/TSGR2_132/Docs/R2-2509472.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 294987
+    member R2-2509472.docx  (306610 bytes)
+    tables in document: 4; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 38.323 | CR | 0151 | rev | 1 | Current version: | 19.0.0 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== RAN1: 38.213 CR0748 rev - - Introduction of PDCCH repetitions for Type0-PDCCH CSS set in TNs [Common_PDCCH_Rep_TN]
+R1-2509715: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R1-2509715
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/tsg_ran/WG1_RL1/TSGR1_123/Docs/R1-2509715.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 58230
+    member R1-2509715 CR_38213 TEI NR_Common_PDCCH_Rep_TN.docx  (62360 bytes)
+    tables in document: 3; first table 7 rows
+    r00: CR-Form-v12.2
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 38.213 | CR | 0748 | rev |  | Current version: | 19.1.0 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== CT1 / 24.501: 24.501 CR7060 rev 1 - Clarification for supported V2X capabilities in 5GS
+C1-257789: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=C1-257789
+    content-type text/html; charset=utf-8  bytes 1228  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/tsg_ct/WG1_mm-cc-sm_ex-CN1/TSGC1_158_Dallas/Docs/C1-257789.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 153093
+    member C1-257789_was_C1-257166_V2X_clarSuppV2XCaps.docx  (178686 bytes)
+    tables in document: 5; first table 7 rows
+    r00: CR-Form-v12.4
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 24.501 | CR | 7060 | rev | 1 | Current version: | 19.4.0 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at https://www.3gpp.o
+    r06: 
+    -> docx
+
+== .doc hunt: 36.331 CR5084 rev 1 - Introduction of network signalling of maximum number of UL segments [Max-RRC-SegUL]
+R2-2411253: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2411253
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2411253.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 153607
+    member R2-2411253 R18 36331.docx  (158291 bytes)
+    tables in document: 8; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 36.331 | CR | 5084 | rev | 1 | Current version: | 18.3.1 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== .doc hunt: 36.300 CR1415 rev - - Coarse UE Location Information Reporting from MME to eNB for NB-IoT UEs
+R2-2411241: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2411241
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2411241.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 30394
+    member R2-2411241_R3-247815.docx  (34566 bytes)
+    tables in document: 3; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  |  | CR |  | rev |  | Current version: |  | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== .doc hunt: 36.331 CR5084 rev - - Introduction of network signalling of maximum number of UL segments [Max-RRC-SegUL]
+R2-2411229: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2411229
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2411229.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 151018
+    member R2-2411229 R18 36331.docx  (155642 bytes)
+    tables in document: 8; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 36.331 | CR | 5084 | rev | - | Current version: | 18.3.1 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== .doc hunt: 36.331 CR5082 rev - - Capability on measurement gap enhancements
+R2-2411210: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2411210
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2411210.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 234783
+    member R2-2411210 Capability on measurement gap enhancements (36.331).docx  (240686 bytes)
+    tables in document: 5; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 36.331 | CR | 5082 | rev | - | Current version: | 18.3.1 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== .doc hunt: 36.331 CR5066 rev 2 - Correction on SI Reception in RRC CONNECTED
+R2-2411204: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2411204
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2411204.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 120701
+    member Rel-18_R2-2411204_Correction on SI Reception in RRC CONNECTED.docx  (126192 bytes)
+    tables in document: 3; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 36.331 | CR | 5066 | rev | 2 | Current version: | 18.3.1 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== .doc hunt: 36.300 CR1413 rev 1 - Alignment of highProrityAccess cause in RRC Establishment and Resume
+R2-2411035: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2411035
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2411035.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 43364
+    member R2-2411035 - 36.300 support of establishment and resume cause.docx  (48074 bytes)
+    tables in document: 3; first table 7 rows
+    r00: CR-Form-v12.2
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 36.300 | CR | 1413 | rev | 1 | Current version: | 18.3.0 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== .doc hunt: 36.331 CR5066 rev 1 - Correction on SI Reception in RRC CONNECTED
+R2-2411019: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2411019
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2411019.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 120535
+    member Rel-18_R2-2411019_Correction on SI Reception in RRC CONNECTED.docx  (126052 bytes)
+    tables in document: 3; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 36.331 | CR | 5066 | rev | 1 | Current version: | 18.3.1 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== .doc hunt: 36.331 CR5069 rev 2 - Correction to NR Beam Reporting in LTE RRC
+R2-2411016: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2411016
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2411016.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 391857
+    member R2-2411016_36331_CR5069r2_(Rel-18)_Correction to NR Beam Reporting in LTE RRC_v2.docx  (414748 bytes)
+    tables in document: 4; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  |  | CR | 069 | rev | 2 | Current version: | 1 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== .doc hunt: 36.331 CR5080 rev 1 - Addition of reference to 38.304 for Qoffsettemp handling
+R2-2411015: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2411015
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2411015.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 49827
+    member R2-2411015 Rel-18 Addition of reference to 38.304 for Qoffsettemp handling.docx  (58705 bytes)
+    tables in document: 4; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 36.331 | CR | 5080 | rev | 1 | Current version: | 18.3.1 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== .doc hunt: 36.300 CR1412 rev 1 - Introduction of stage 2 for LTE to NR NTN idle mode mobility
+R2-2410969: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2410969
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2410969.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 65759
+    member R2-2410969 Introduction of Stage 2 for LTE TN to NR NTN idle mode mobility.docx  (69397 bytes)
+    tables in document: 4; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 36.300 | CR | 1412 | rev | 1 | Current version: | 18.3.0 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== .doc hunt: 36.331 CR5065 rev 1 - Introduction of LTE TN to NR NTN IDLE mode mobility
+R2-2410968: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2410968
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2410968.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 103631
+    member R2-2410968 Introduction of LTE TN to NR NTN IDLE mode mobility (Rev1).docx  (105594 bytes)
+    tables in document: 17; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 36.331 | CR | 5065 | rev | 1 | Current version: | 18.3.1 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx
+
+== .doc hunt: 36.331 CR5076 rev 1 - Correction on SIB33(-NB) for IoT NTN
+R2-2410964: HTTP 200  final URL https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2410964
+    content-type text/html; charset=utf-8  bytes 1212  disposition None
+    JS redirect -> https://www.3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_128/Docs/R2-2410964.zip
+    HTTP 200  content-type application/x-zip-compressed  bytes 48029
+    member R2-2410964 Correction on SIB33(-NB) for IoT NTN.docx  (55799 bytes)
+    tables in document: 5; first table 7 rows
+    r00: CR-Form-v12.3
+    r01: CHANGE REQUEST
+    r02: 
+    r03:  | 36.331 | CR | 5076 | rev | 1 | Current version: | 18.3.1 | 
+    r04: 
+    r05: For HELP on using this form: comprehensive instructions can be found at http://www.3gpp.or
+    r06: 
+    -> docx

@@ -20,6 +20,7 @@ import requests
 
 from cr_watcher.config import Config
 from cr_watcher.diff import Event, diff_spec
+from cr_watcher.enrich import EnrichStats, TDocDownloader, enrich
 from cr_watcher.fetch import Fetcher, FetchResult
 from cr_watcher.parse import ParseError
 from cr_watcher.report import write_digest
@@ -47,6 +48,7 @@ class RunResult:
     events: list[Event] = field(default_factory=list)
     baselined: list[str] = field(default_factory=list)  # specs seen for the first time
     incomplete: list[str] = field(default_factory=list)  # specs where the portal hid some rows
+    covers: Optional[EnrichStats] = None                # Phase 7 cover-sheet step
     digest: Optional[Path] = None
 
 
@@ -95,8 +97,26 @@ def backfill(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progress
     return result
 
 
+def make_downloader(cfg: Config, fetcher: Fetcher) -> TDocDownloader:
+    """TDoc downloader matching the fetcher: offline runs look for saved zips instead.
+
+    Offline folders searched: DIR, DIR/coversheets and DIR/../coversheets, so both
+    tests/fixtures and tests/fixtures/week2 find tests/fixtures/coversheets.
+    """
+    if fetcher.offline_dir is None:
+        return TDocDownloader(cfg, session=fetcher.session)
+    d = fetcher.offline_dir
+    return TDocDownloader(cfg, offline_dirs=[d, d / "coversheets", d.parent / "coversheets"])
+
+
+def event_keys(events: list[Event]) -> list[tuple[str, str, str]]:
+    """Keys of new CRs and new revisions, in order, without duplicates."""
+    # dict.fromkeys keeps insertion order and drops repeats - an ordered set.
+    return list(dict.fromkeys((e.spec, e.cr_no, e.rev) for e in events if e.event in ("new", "revised")))
+
+
 def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progress = _noop,
-               digest: bool = True) -> RunResult:
+               digest: bool = True, downloader: Optional[TDocDownloader] = None) -> RunResult:
     rules = TagRules(cfg.tag_rules)
     with Store(cfg.db_path) as st:
         result = RunResult(run_id=st.start_run("run"), kind="run")
@@ -130,6 +150,14 @@ def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progre
             result.specs_done.append(spec)
             log.info("%s: %d events", spec, len(events))
 
+        # Phase 7: cover sheets of new CRs / revisions. Problems are stored per CR
+        # (cr_cover.status/error) and shown in the digest; they never fail the run.
+        keys = event_keys(result.events)
+        if cfg.enrich_covers and keys:
+            progress(f"Reading {len(keys)} cover sheets ...", len(specs), len(specs))
+            result.covers = enrich(st, cfg, keys, downloader or make_downloader(cfg, fetcher))
+            log.info("%s", result.covers.summary_line)
+
         st.finish_run(result.run_id, result.specs_done, result.errors + result.incomplete)
         if digest:
             progress("Writing digest ...", len(specs), len(specs))
@@ -148,3 +176,27 @@ def retag(cfg: Config) -> dict:
             st.replace_rule_tags(recs, rules)
             counts[spec] = len(recs)
     return counts
+
+
+def covers(cfg: Config, downloader: TDocDownloader, specs: Optional[list[str]] = None,
+           limit: int = 50, retry: bool = False, progress: Progress = _noop) -> EnrichStats:
+    """Read cover sheets for stored CRs that have none yet (newest WG TDoc first).
+
+    Used by `python -m cr_watcher covers` to fill in CRs from before Phase 7.
+    retry=True also re-tries rows stored as 'not available' (e.g. after installing LibreOffice).
+    """
+    skip = ("ok", "partial") if retry else ("ok", "partial", "not available")
+    marks = ",".join("?" for _ in skip)
+    sql = (f"SELECT c.spec, c.cr_no, c.rev FROM cr c LEFT JOIN cr_cover v "
+           f"ON v.spec=c.spec AND v.cr_no=c.cr_no AND v.rev=c.rev "
+           f"WHERE c.wg_doc <> '' AND (v.status IS NULL OR v.status NOT IN ({marks}))")
+    args: list = list(skip)
+    if specs:
+        sql += f" AND c.spec IN ({','.join('?' for _ in specs)})"
+        args += specs
+    # Newest first across groups: compare the number after the dash (R2-2509476 -> 2509476).
+    sql += " ORDER BY substr(c.wg_doc, instr(c.wg_doc, '-') + 1) DESC LIMIT ?"
+    args.append(limit)
+    with Store(cfg.db_path) as st:
+        keys = [tuple(r) for r in st.db.execute(sql, args).fetchall()]
+        return enrich(st, cfg, keys, downloader, progress=progress, force=retry)

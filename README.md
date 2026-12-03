@@ -90,6 +90,29 @@ Where you see them:
 
 Rules live in `cr_watcher/tags.py` (`DEFAULT_RULES`). To change a group, copy it into `config.yaml` under `tag_rules:` (an example is at the end of the file), then run `python -m cr_watcher retag`. It re-tags everything in seconds, without downloading. Tags you add by hand later (source `manual`) are never overwritten.
 
+## Cover sheets (Phase 7)
+
+Every `run` now also reads the cover sheet of each **new CR and new revision**: reason for change, summary of change, consequences if not approved, clauses affected, other specs affected (Y/N and the listed CRs), impact analysis and date. They appear under each new CR in the digest and on the CR page in the web UI. Status changes do not trigger a download.
+
+How it works (`cr_watcher/enrich.py`):
+
+1. The portal's `DownloadTDoc.aspx?contributionUid=R2-2509476` link returns a small HTML page whose JavaScript redirects to the real zip on `www.3gpp.org/ftp/...`. The tool follows that redirect itself, only to 3gpp.org hosts, and waits `request_delay_s` (2 s) between requests.
+2. Zips are cached for good in `data\cache\tdocs\` (TDocs never change), so a CR is downloaded once.
+3. The `.docx` inside is opened with python-docx. The cover table is found by its row labels and read label by label. Text is taken from every `<w:t>` element, because some forms keep values in Word content controls that python-docx's `cell.text` skips. RAN CRs put an "Impact analysis" block at the end of "Summary of change"; it is split off into its own field.
+4. Legacy `.doc` files are converted with LibreOffice (`soffice --headless`) if it is installed (on PATH, in `C:\Program Files\LibreOffice`, or `soffice_path:` in config). Without it, the CR is stored as `not available` with the reason. None of the 16 TDocs checked on 3 Dec 2026 was a `.doc`, so LibreOffice is optional.
+5. One bad document never stops the run. Each CR gets a status in the `cr_cover` table: `ok`, `partial` (reason or summary empty), `not available` (nothing readable: no WG TDoc, `.doc` without LibreOffice, not a CR form) or `error` (download or parse failed). The digest has a yellow box listing every CR whose cover sheet was not fully read, with the reason. `error` rows are retried on the next run.
+
+To fill in cover sheets for CRs stored **before** Phase 7 (newest first, about 2 s each):
+
+```
+.venv\Scripts\python -m cr_watcher covers                 # 50 most recent CRs without one
+.venv\Scripts\python -m cr_watcher covers --limit 300     # more
+.venv\Scripts\python -m cr_watcher --specs 38.331 covers  # one spec
+.venv\Scripts\python -m cr_watcher covers --retry         # also retry 'not available' (e.g. after installing LibreOffice)
+```
+
+Set `enrich_covers: false` in `config.yaml` to switch the step off.
+
 ## What each milestone looks like
 
 ### M1: `python -m cr_watcher fetch`
@@ -149,6 +172,7 @@ Digest: ...\reports\cr-digest-2026-12-02-run2.html
 | `python -m cr_watcher report [--run-id N]` | Re-render the digest of a past run (default: latest). |
 | `python -m cr_watcher ui [--demo] [--port N]` | Start the web UI (see above). |
 | `python -m cr_watcher retag` | Recompute generation, layer and feature tags for all stored CRs (no network). |
+| `python -m cr_watcher covers [--limit N] [--retry]` | Phase 7: read cover sheets of stored CRs that have none yet, newest first (default 50). |
 
 Options before the command: `--config FILE`, `--specs 24.501 38.331` (override the list), `--offline DIR` (read saved pages), `-v` (debug log).
 Exit codes: `0` OK, `2` one or more specs failed (still writes the digest for the rest), `1` usage problem.
@@ -194,19 +218,22 @@ cr-watcher/
   config.yaml
   cr_watcher/
     __main__.py        # `python -m cr_watcher` entry point
-    main.py            # CLI: fetch, backfill, run, report, ui
+    main.py            # CLI: fetch, backfill, run, report, ui, retag, covers
     service.py         # backfill + weekly run (+ retag), shared by CLI and web UI
     tags.py            # Phase 6: generation, layer and feature tags, bundles
+    enrich.py          # Phase 7: TDoc download (portal redirect), cover-sheet parsing
     web/               # Flask UI: app.py, jobs.py (background runs), queries.py, templates/, static/
     config.py          # (added) loads config.yaml
     fetch.py           # portal pages: retry, delay, proxy, cache, paging
     parse.py           # HTML grid -> CrRecord (columns found by header text)
-    store.py           # SQLite: cr, cr_event, run
+    store.py           # SQLite: cr, cr_event, run, cr_tag, cr_cover
     diff.py            # new / revised / status_change
     report.py          # Jinja2 HTML digest
     templates/digest.html.j2
   tests/               # pytest; fixtures = real portal pages (+ week2 with known edits)
+  tests/fixtures/coversheets/  # 6 real CR TDoc zips, a .doc copy, 2 portal redirect pages (Phase 7)
   tools/make_week2_fixtures.py
+  tools/spike_coversheets.py   # Phase 7 spike: downloads sample TDocs, writes SPIKE.txt
   docs/sample-digest.html
   docs/demo-snapshot.html  # whole flow, real output (tools/make_demo_snapshot.py)
   demo/config.yaml     # offline demo writes to demo/out/
@@ -214,7 +241,7 @@ cr-watcher/
   data/                # cr.db, cache/, cr-watcher.log (created at runtime)
   reports/             # digests (created at runtime)
 ```
-`enrich.py`, `summarize.py` and `deliver.py` arrive with M4–M5.
+`summarize.py`, `routing.py`, `notify.py` and the rest arrive in Phases 8–12.
 
 ### Database
 
@@ -226,12 +253,15 @@ SELECT e.event, e.field, e.old_status, e.new_status, c.spec, c.cr_no, c.rev, c.t
 FROM cr_event e JOIN cr c USING (spec, cr_no, rev)
 WHERE e.run_id = (SELECT MAX(run_id) FROM run WHERE kind = 'run');
 
+-- Cover sheets that could not be read, and why (Phase 7)
+SELECT spec, cr_no, rev, wg_doc, status, error FROM cr_cover WHERE status NOT IN ('ok', 'partial');
+
 -- Approved Rel-19 CRs on 38.331 with the version they created
 SELECT cr_no, rev, category, title, tsg_meeting, to_ver FROM cr
 WHERE spec = '38.331' AND release = 'Rel-19' AND tsg_status = 'approved' ORDER BY cr_no DESC;
 ```
 
-Columns added beyond the plan: `wg_status`, `wg_meeting`, `wg_source`, `tsg_meeting`, `tsg_source`, `remarks`, `portal_cr_id`, and in `cr_event`, `field`. In `run` the additions are `kind` and `finished_at`. `cover_date` stays empty: the portal list does not show it, and M4 fills it from the cover sheet.
+Columns added beyond the plan: `wg_status`, `wg_meeting`, `wg_source`, `tsg_meeting`, `tsg_source`, `remarks`, `portal_cr_id`, and in `cr_event`, `field`. In `run` the additions are `kind` and `finished_at`. `cover_date` is filled from the cover sheet (Phase 7); the full cover-sheet fields are in `cr_cover`.
 
 ## Troubleshooting
 
@@ -239,6 +269,8 @@ Columns added beyond the plan: `wg_status`, `wg_meeting`, `wg_source`, `tsg_meet
 * **`ProxyError` / timeouts**: set `proxy:` in `config.yaml`, or `set HTTPS_PROXY=...` before running.
 * **`ParseError: CR grid columns missing`**: the portal changed its layout. The run stops for that spec and the digest shows a red box. Save a fresh page as a fixture, adjust `HEADER_TO_FIELD` in `parse.py`, and re-run the tests.
 * **Slow**: about 60 pages × (download + 2 s delay). Only the weekly run pays this; same-day re-runs use the cache.
+* **Cover sheet `error: download failed`**: same network causes as above; the CR is retried on the next run, or run `covers`.
+* **Cover sheet `not available: legacy .doc ...`**: install LibreOffice (or set `soffice_path:`), then `covers --retry`.
 * Everything is logged to `data\cr-watcher.log`.
 
 ---
