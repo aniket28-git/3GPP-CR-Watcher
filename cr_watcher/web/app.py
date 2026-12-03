@@ -209,6 +209,9 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
                                                   (f'%["{spec}", "{cr_no}", %',))]
             overrides = con.execute("SELECT * FROM cr_override WHERE spec=? AND cr_no=? ORDER BY id",
                                     (spec, cr_no)).fetchall()
+            from cr_watcher.discussions import discussion_view    # Phase 12: newest revision's discussion
+            disc_rows = {r["rev"]: r for r in con.execute("SELECT * FROM cr_discussion WHERE spec=? AND cr_no=?",
+                                                          (spec, cr_no))}
             related, tags = [], {"generation": [], "layer": [], "feature": []}
             if revs:
                 rules = TagRules(state["cfg"].tag_rules)
@@ -227,6 +230,7 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
                                dstate=dec.state(revs[-1]["rev"], decided), decided=decided,
                                decisions=dec.DECISIONS, detail_labels=dec.DETAIL_LABEL,
                                level=impact_level(ai.get(revs[-1]["rev"])),
+                               disc=discussion_view(next((disc_rows[r["rev"]] for r in reversed(revs) if r["rev"] in disc_rows), None)),
                                timeline=timeline(revs, events, routes, overrides, mails, decided, owners),
                                portal_url=build_url(spec, state["cfg"].release_ids, 0))
 

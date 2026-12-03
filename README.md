@@ -258,6 +258,33 @@ Rebuild the narrative of a run, e.g. after adding API credit:
 .venv\Scripts\python -m cr_watcher narrative --run-id 7 --force
 ```
 
+## Discussions: who said what (Phase 12)
+
+Each CR page has a **Discussion** section:
+- **who proposed it**: exact, from the portal;
+- the **revision history**: exact, from the stored revisions plus the meeting's TDoc list (`Is revision of`, `Revised to`, Secretary remarks);
+- an **AI summary**: who supported, who raised concerns and why, what changed between revisions, and the outcome.
+
+**Every AI claim names its source passage** (`[P1]`), and the passages are listed under it with their document and paragraph. Where the meeting documents say nothing, the card says **"No recorded discussion"**; it never shows invented positions. A High CR's line in the lead email adds a one-line headline, e.g. "Concern from Xiaomi; not pursued".
+
+**Where the passages come from:** for each WG meeting of a CR's revisions, the tool finds the meeting's FTP folder through the portal redirect of one of its TDocs. It then downloads and caches, in `data\cache\meetings\<meeting>\` (re-listed every 3 days while a meeting is fresh):
+- the **chair notes**: `Inbox/Chairs_Notes`;
+- the **meeting report**: the newest version of each file in `Report/`;
+- the **TDoc list**: `Tdoclist/*.xlsx`.
+
+A passage is each paragraph that mentions one of the CR's TDoc numbers, plus up to 4 following paragraphs (decision, comments). It stops where the next contribution starts.
+
+* **Spike (4 Dec 2026):** RAN2#136 chair notes and reports mention 84 % of our CR TDocs (80 of 81 CRs); the CT1#164 report mentions 100 %. Email-discussion summaries are mostly Rel-20/6G work, so they are not fetched separately.
+* **LLM step:** the LLM sees **only** the passages. A claim whose passage id is not in the input is dropped, and nothing is sent when there are no passages.
+* **Without an LLM, or with no API credit,** the card shows the passages and the exact revision history ("passages only"). The AI summary is added on the next run once a key works.
+
+```
+.venv\Scripts\python -m cr_watcher discussions              # newest 30 CR revisions
+.venv\Scripts\python -m cr_watcher discussions --limit 100 --no-ai
+```
+
+Set `discussions: false` in `config.yaml` to switch the step off.
+
 ## What each milestone looks like
 
 ### M1: `python -m cr_watcher fetch`
@@ -317,6 +344,7 @@ Digest: ...\reports\cr-digest-2026-12-02-run2.html
 | `python -m cr_watcher report [--run-id N]` | Re-render the digest of a past run (default: latest). |
 | `python -m cr_watcher ui [--demo] [--port N]` | Start the web UI (see above). |
 | `python -m cr_watcher retag` | Recompute generation, layer and feature tags for all stored CRs (no network). |
+| `python -m cr_watcher discussions [--limit N] [--force] [--no-ai]` | Phase 12: who said what, from chair notes and meeting reports. |
 | `python -m cr_watcher narrative [--run-id N] [--force]` | Phase 11: (re)build the AI overview narrative of a run. |
 | `python -m cr_watcher emails [--run-id N]` | Phase 10: build a run's lead emails again (preview files unless `mail.mode: smtp`). |
 | `python -m cr_watcher route [--limit N] [--no-ai]` | Phase 9: route stored CRs to module leads and pre-filter (default 200 newest with a cover sheet). |
@@ -379,12 +407,13 @@ cr-watcher/
     queue.py           # Phase 10: per-lead work list (shared by My queue, emails, overview)
     notify.py          # Phase 10: weekly / High / reminder / owner emails; preview or SMTP
     narrative.py       # Phase 11: weekly overview (headline, matrix, AI narrative, bundles, teams)
+    discussions.py     # Phase 12: meeting documents, passages per CR, sourced AI summary
     web/               # Flask UI: app.py, jobs.py (background runs), queries.py, templates/, static/
     config.py          # (added) loads config.yaml
     fetch.py           # portal pages: retry, delay, proxy, cache, paging
     parse.py           # HTML grid -> CrRecord (columns found by header text)
     store.py           # SQLite: cr, cr_event, run, cr_tag, cr_cover, cr_ai, cr_override, cr_route,
-                       #         cr_decision, cr_mail, cr_token_used, cr_narrative
+                       #         cr_decision, cr_mail, cr_token_used, cr_narrative, cr_meeting, cr_discussion
     diff.py            # new / revised / status_change
     report.py          # Jinja2 HTML digest
     templates/digest.html.j2
@@ -392,6 +421,8 @@ cr-watcher/
   tests/fixtures/coversheets/  # 6 real CR TDoc zips, a .doc copy, 2 portal redirect pages (Phase 7)
   tools/make_week2_fixtures.py
   tools/spike_coversheets.py   # Phase 7 spike: downloads sample TDocs, writes SPIKE.txt
+  tools/spike_discussions.py   # Phase 12 spike: meeting folders, chair notes, reports, TDoc lists
+  tests/fixtures/discussions/  # RAN2#136 chair notes, XR notes, report, TDoc list; CT1#164 report
   docs/sample-digest.html
   docs/demo-snapshot.html  # whole flow, real output (tools/make_demo_snapshot.py)
   demo/config.yaml     # offline demo writes to demo/out/
@@ -399,7 +430,7 @@ cr-watcher/
   data/                # cr.db, cache/, cr-watcher.log (created at runtime)
   reports/             # digests (created at runtime)
 ```
-`discussions.py` arrives in Phase 12.
+Phase 13 (tickets, hosting) is optional and not built.
 
 ### Database
 

@@ -11,6 +11,7 @@
     python -m cr_watcher route      Phase 9: route stored CRs to module leads, pre-filter
     python -m cr_watcher emails     Phase 10: build the lead emails of a run again (preview)
     python -m cr_watcher narrative  Phase 11: (re)build the AI overview narrative of a run
+    python -m cr_watcher discussions Phase 12: who said what, from chair notes and reports
 
 Common options: --config FILE, --specs 24.501 38.331, --offline DIR, -v
 The real work lives in service.py, so the CLI and the web UI behave identically.
@@ -27,8 +28,8 @@ from cr_watcher.config import Config, load_config
 from cr_watcher.fetch import Fetcher, FetchResult
 from cr_watcher.report import write_digest
 from cr_watcher.service import (backfill, covers, fetch_specs, make_downloader, reparse_covers, retag,
-                                emails_for_run, narrative_for_run, route_stored, summarize_stored,
-                                weekly_run)
+                                discussions_stored, emails_for_run, narrative_for_run, route_stored,
+                                summarize_stored, weekly_run)
 from cr_watcher.store import Store
 
 log = logging.getLogger("cr_watcher")
@@ -106,6 +107,8 @@ def cmd_run(cfg: Config, fetcher: Fetcher, specs: list[str], digest: bool = True
         print(res.routing.summary_line)
     if res.narrative:
         print(res.narrative.summary_line)
+    if res.discussions:
+        print(res.discussions.summary_line)
     if res.mail:
         print(res.mail.summary_line)
     for w in res.incomplete:
@@ -198,6 +201,14 @@ def cmd_narrative(cfg: Config, run_id: int | None, force: bool) -> int:
     return 1 if stats.off_reason else 0
 
 
+def cmd_discussions(cfg: Config, fetcher: Fetcher, limit: int, force: bool, no_ai: bool) -> int:
+    stats = discussions_stored(cfg, fetcher, limit=limit, force=force, use_ai=not no_ai)
+    print(stats.summary_line)
+    for f in stats.failed:
+        print("  ", f)
+    return 0
+
+
 def cmd_ui(cfg: Config, args: argparse.Namespace) -> int:
     # Imported here so the CLI still works if Flask is not installed.
     from cr_watcher.web.app import serve
@@ -246,6 +257,10 @@ def build_parser() -> argparse.ArgumentParser:
     na = sub.add_parser("narrative", help="(re)build the AI overview narrative of a run")
     na.add_argument("--run-id", type=int, help="default: latest run")
     na.add_argument("--force", action="store_true", help="ask again even if cached")
+    di = sub.add_parser("discussions", help="who said what: chair notes / meeting reports for stored CRs")
+    di.add_argument("--limit", type=int, default=30, help="newest N CR revisions (default 30)")
+    di.add_argument("--force", action="store_true", help="rebuild even if unchanged")
+    di.add_argument("--no-ai", action="store_true", help="store the passages only, no LLM summary")
     ui = sub.add_parser("ui", help="start the web UI in your browser")
     ui.add_argument("--host", default="127.0.0.1",
                     help="127.0.0.1 = only this laptop (default); 0.0.0.0 = reachable from the network")
@@ -255,7 +270,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-COMMANDS = {"fetch", "backfill", "run", "report", "ui", "retag", "covers", "summarize", "route", "emails", "narrative"}
+COMMANDS = {"fetch", "backfill", "run", "report", "ui", "retag", "covers", "summarize", "route", "emails", "narrative", "discussions"}
 
 
 def normalise_specs_arg(argv: list[str]) -> list[str]:
@@ -300,6 +315,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ui(cfg, args)
     if args.command == "retag":
         return cmd_retag(cfg)
+    if args.command == "discussions":
+        return cmd_discussions(cfg, fetcher, args.limit, args.force, args.no_ai)
     if args.command == "narrative":
         return cmd_narrative(cfg, args.run_id, args.force)
     if args.command == "emails":

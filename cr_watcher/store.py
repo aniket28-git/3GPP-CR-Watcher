@@ -144,6 +144,21 @@ CREATE TABLE IF NOT EXISTS cr_narrative (
     status TEXT NOT NULL, error TEXT, created_at TEXT NOT NULL,
     PRIMARY KEY (run_id, generation)
 );
+
+-- Phase 12: a WG meeting's FTP folder and the documents picked from it (re-listed every few days)
+CREATE TABLE IF NOT EXISTS cr_meeting (
+    meeting TEXT PRIMARY KEY, folder TEXT, listed_at TEXT, files TEXT
+);
+
+-- Phase 12: discussion of a CR (newest revision). sources = the passages (id, source, url, text)
+-- given to the LLM; json = the validated summary (every claim names a passage id);
+-- chain = exact revision history. status: ok | no recorded discussion | passages only | AI unavailable
+CREATE TABLE IF NOT EXISTS cr_discussion (
+    spec TEXT NOT NULL, cr_no TEXT NOT NULL, rev TEXT NOT NULL,
+    json TEXT, sources TEXT, chain TEXT, model TEXT, prompt_version TEXT, input_hash TEXT,
+    status TEXT NOT NULL, error TEXT, created_at TEXT NOT NULL,
+    PRIMARY KEY (spec, cr_no, rev)
+);
 """
 
 

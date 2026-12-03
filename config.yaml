@@ -112,3 +112,8 @@ mail:
   token_secret_env: CRW_TOKEN_SECRET   # HMAC secret for links; if unset, data/.token_secret is created
   token_days: 30
   reminder_days: 7             # one reminder for CRs still undecided after this many days
+
+# --- Phase 12: discussions (who said what) -----------------------------------------
+# For new CRs, read the chair notes and meeting report of their WG meetings (cached in
+# data/cache/meetings) and summarise who supported or objected. false = switch off.
+discussions: true

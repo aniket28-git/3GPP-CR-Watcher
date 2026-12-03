@@ -204,6 +204,47 @@
   </script>
 </div>
 
+{# ---- Phase 12: discussion ---- #}
+<div class="card" id="discussion">
+  <h2>Discussion – who said what {% if disc and disc.status == "ok" %}<span class="ai-lbl">AI summary · every line names its source</span>{% endif %}</h2>
+  <p style="margin:0 0 8px"><strong>Proposed by:</strong> {{ latest.wg_source or "–" }} <span class="muted">(portal CR list)</span></p>
+  {% if disc %}
+    {% set sm = disc.summary %}
+    {% macro src(id) %}{% set p = disc.by_id.get(id) %}{% if p %}<a class="src" href="#{{ id }}" title="{{ p.source }}">[{{ id }}]</a>{% endif %}{% endmacro %}
+    {% if disc.status == "ok" and sm %}
+      {% if sm.headline %}<p style="margin:0 0 8px;font-size:15px">{{ sm.headline.text }} {% for i in sm.headline.sources %}{{ src(i) }}{% endfor %}</p>{% endif %}
+      {% for c in sm.support %}<div class="disc ok">✔ <strong>{{ c.who|join(", ") }}</strong>: {{ c.text }} {{ src(c.source) }}</div>{% endfor %}
+      {% for c in sm.concerns %}<div class="disc warn">⚠ <strong>{{ c.who|join(", ") }}</strong>: {{ c.text }}{% if c.resolved == "yes" %} <em>(resolved)</em>{% elif c.resolved == "no" %} <em>(open)</em>{% endif %} {{ src(c.source) }}</div>{% endfor %}
+      {% for c in sm.changes %}<div class="disc">↻ {{ c.text }} {{ src(c.source) }}</div>{% endfor %}
+      {% if sm.outcome %}<div class="disc"><strong>Outcome:</strong> {{ sm.outcome.text }} {{ src(sm.outcome.source) }}</div>{% endif %}
+      {% if not (sm.support or sm.concerns or sm.changes or sm.outcome) %}<p class="empty">The sources name no positions for this CR.</p>{% endif %}
+    {% elif disc.status == "no recorded discussion" %}
+      <p class="empty">No recorded discussion: the chair notes and meeting reports of its meetings do not mention this CR's TDocs.</p>
+    {% elif disc.status == "AI unavailable" %}
+      <p class="muted">AI summary unavailable ({{ disc.error }}); the source passages are below.</p>
+    {% else %}
+      <p class="muted">The source passages are below (no AI summary: no LLM configured or no API credit).</p>
+    {% endif %}
+    {% if disc.chain %}
+    <h3 style="font-size:14px;margin:14px 0 4px">Revision history <span class="muted">(portal and TDoc list, exact)</span></h3>
+    <table><tr><th>Rev</th><th>TDoc</th><th>Meeting</th><th>WG status</th><th>Revision of</th><th>Revised to</th><th>TSG</th><th>Remarks</th></tr>
+      {% for c in disc.chain %}<tr><td>{{ c.rev }}</td><td class="nowrap"><a href="{{ tdoc_view.format(c.tdoc) }}" target="_blank">{{ c.tdoc }}</a></td><td class="nowrap">{{ c.meeting }}</td>
+        <td>{% if c.status %}<span class="st {{ status_class(c.status) }}">{{ c.status }}</span>{% endif %}</td><td>{{ c.revision_of }}</td><td>{{ c.revised_to }}</td><td>{{ c.tsg }}</td><td class="muted">{{ c.remarks }}</td></tr>{% endfor %}
+    </table>
+    {% endif %}
+    {% if disc.passages %}
+    <details style="margin-top:12px"{% if disc.status != "ok" %} open{% endif %}><summary>Source passages ({{ disc.passages|length }})</summary>
+      {% for p in disc.passages %}<div class="passage" id="{{ p.id }}"><div class="muted"><strong>[{{ p.id }}]</strong>
+        {% if p.url %}<a href="{{ p.url }}" target="_blank">{{ p.source }}</a>{% else %}{{ p.source }}{% endif %} · paragraph {{ p.index + 1 }}</div>
+        <pre>{{ p.text }}</pre></div>{% endfor %}
+    </details>
+    {% endif %}
+    <p class="muted" style="margin:8px 0 0">Built {{ disc.created_at|when }}{% if disc.model %} · {{ disc.model }}{% endif %}.</p>
+  {% else %}
+    <p class="empty">Not read yet. New CRs get this in the weekly run; for older ones run <code>.venv\Scripts\python -m cr_watcher discussions</code>.</p>
+  {% endif %}
+</div>
+
 <div class="card">
   <h2>Related CRs <span class="muted">· same work item ({{ latest.wi.split(",")[0] }}) and meeting ({{ latest.tsg_meeting or latest.wg_meeting }})</span></h2>
   {% if related %}

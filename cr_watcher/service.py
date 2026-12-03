@@ -21,6 +21,7 @@ import requests
 from cr_watcher.config import Config
 from cr_watcher.diff import Event, diff_spec
 from cr_watcher.enrich import EnrichStats, TDocDownloader, enrich
+from cr_watcher.discussions import DiscussionStats, MeetingSource, discuss
 from cr_watcher.narrative import NarrativeStats, build_narratives
 from cr_watcher.notify import NotifyStats, notify_run
 from cr_watcher.routing import RouteStats, route_all
@@ -57,6 +58,7 @@ class RunResult:
     routing: Optional[RouteStats] = None                # Phase 9 routing step
     mail: Optional[NotifyStats] = None                  # Phase 10 email step
     narrative: Optional[NarrativeStats] = None          # Phase 11 overview narrative
+    discussions: Optional[DiscussionStats] = None       # Phase 12 who said what
     digest: Optional[Path] = None
 
 
@@ -127,6 +129,14 @@ def run_ai(st: Store, cfg: Config, keys: list, llm: Optional[LlmClient], progres
     return summarize(st, cfg, keys, client)
 
 
+def make_meeting_source(cfg: Config, fetcher: Fetcher) -> MeetingSource:
+    """Meeting documents: the network, or for offline runs DIR/discussions or DIR/../discussions."""
+    if fetcher.offline_dir is None:
+        return MeetingSource(cfg, session=fetcher.session)
+    d = fetcher.offline_dir
+    return MeetingSource(cfg, offline_dir=d / "discussions" if (d / "discussions").exists() else d.parent / "discussions")
+
+
 def event_keys(events: list[Event]) -> list[tuple[str, str, str]]:
     """Keys of new CRs and new revisions, in order, without duplicates."""
     # dict.fromkeys keeps insertion order and drops repeats - an ordered set.
@@ -135,7 +145,8 @@ def event_keys(events: list[Event]) -> list[tuple[str, str, str]]:
 
 def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progress = _noop,
                digest: bool = True, downloader: Optional[TDocDownloader] = None,
-               llm: Optional[LlmClient] = None, smtp_factory=None) -> RunResult:
+               llm: Optional[LlmClient] = None, smtp_factory=None,
+               meetings: Optional[MeetingSource] = None) -> RunResult:
     rules = TagRules(cfg.tag_rules)
     with Store(cfg.db_path) as st:
         result = RunResult(run_id=st.start_run("run"), kind="run")
@@ -196,6 +207,13 @@ def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progre
             client = llm if llm is not None else make_client(cfg)[0]
             result.narrative = build_narratives(st, cfg, result.run_id, client)
             log.info("%s", result.narrative.summary_line)
+
+        # Phase 12: discussions (chair notes, meeting reports) of this run's new CRs / revisions
+        if keys and cfg.discussions is not False:
+            progress(f"Reading meeting notes for {len(keys)} CRs ...", len(specs), len(specs))
+            client = llm if llm is not None else make_client(cfg)[0]
+            result.discussions = discuss(st, cfg, keys, meetings or make_meeting_source(cfg, fetcher), client)
+            log.info("%s", result.discussions.summary_line)
 
         # Phase 10: lead emails, High alerts, reminders, owner overview (preview files by default)
         if cfg.mail_opt("enabled", True) is not False:
@@ -317,3 +335,14 @@ def narrative_for_run(cfg: Config, run_id: Optional[int] = None, llm: Optional[L
         if run_id is None:
             return NarrativeStats(off_reason="no finished run yet")
         return build_narratives(st, cfg, run_id, client, force=force)
+
+
+def discussions_stored(cfg: Config, fetcher: Fetcher, limit: int = 30, force: bool = False,
+                       llm: Optional[LlmClient] = None, use_ai: bool = True) -> DiscussionStats:
+    """Discussions for the newest stored CRs (by WG TDoc), e.g. for the 10-CR check of Phase 12."""
+    client = (llm if llm is not None else make_client(cfg)[0]) if use_ai else None
+    with Store(cfg.db_path) as st:
+        keys = [tuple(r) for r in st.db.execute(
+            "SELECT spec, cr_no, rev FROM cr WHERE wg_doc <> '' AND wg_meeting <> '' "
+            "ORDER BY substr(wg_doc, instr(wg_doc, '-') + 1) DESC LIMIT ?", (limit,))]
+        return discuss(st, cfg, keys, make_meeting_source(cfg, fetcher), client, force=force)
