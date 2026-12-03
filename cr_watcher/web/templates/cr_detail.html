@@ -8,7 +8,7 @@
   · {{ latest.release }} · against v{{ latest.from_ver }}
   {% if latest.portal_cr_id %} · <a href="{{ cr_details.format(latest.portal_cr_id) }}" target="_blank">CR details on the portal</a>{% endif %}</p>
 
-<p style="margin:-12px 0 18px">{% for g in tags.generation %}<a class="tag g" href="{{ url_for('crs', gen=g) }}">{{ g }}</a>{% endfor %}{% for l in tags.layer %}<a class="tag l" href="{{ url_for('crs', layer=l) }}">{{ l }}</a>{% endfor %}{% for f in tags.feature %}<a class="tag f" href="{{ url_for('crs', feature=f) }}">{{ f }}</a>{% endfor %}</p>
+<p style="margin:-12px 0 18px">{% if level %}<span class="imp {{ level }}" style="margin-right:6px">{{ level }} impact</span>{% endif %}{% for g in tags.generation %}<a class="tag g" href="{{ url_for('crs', gen=g) }}">{{ g }}</a>{% endfor %}{% for l in tags.layer %}<a class="tag l" href="{{ url_for('crs', layer=l) }}">{{ l }}</a>{% endfor %}{% for f in tags.feature %}<a class="tag f" href="{{ url_for('crs', feature=f) }}">{{ f }}</a>{% endfor %}</p>
 
 {# ---- Phase 9: routing ---- #}
 {% set ro = routes.get(latest.rev) %}
@@ -42,6 +42,44 @@
   {% else %}
     <p class="empty">Not routed yet. CRs are routed in the weekly run; for older ones run <code>.venv\Scripts\python -m cr_watcher route</code>.</p>
   {% endif %}
+</div>
+
+{# ---- Phase 10: decision ---- #}
+<div class="card" id="decision">
+  <h2>Decision <span class="muted">· rev {{ latest.rev }}</span></h2>
+  {% if dstate.status == "decided" %}{% set d = dstate.decision %}
+    <p style="margin:0 0 8px;font-size:16px"><strong>{{ d.decision }}</strong>{% if d.detail %} · {{ d.detail }}{% endif %}
+      <span class="muted">– {{ d.decided_by }}, {{ d.decided_at|when }}, via {{ d.channel }}</span></p>
+    {% if d.comment %}<p class="muted" style="margin:0 0 8px">“{{ d.comment }}”</p>{% endif %}
+  {% elif dstate.status == "reopened" %}{% set pv = dstate.previous %}
+    <p class="flash warn" style="margin:0 0 10px">Reopened: rev {{ pv.rev }} was decided “{{ pv.decision }}” by {{ pv.decided_by }} ({{ pv.decided_at|when }}). Rev {{ latest.rev }} is new – please decide again.</p>
+  {% else %}
+    <p class="muted" style="margin:0 0 8px">Not decided yet. Check the code, then choose one.</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('decide', spec=spec, cr_no=cr_no, rev=latest.rev) }}" class="decide">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="choices">{% for d in decisions %}<label><input type="radio" name="decision" value="{{ d }}" data-label="{{ detail_labels[d] }}" required> {{ d }}</label>{% endfor %}</div>
+    <label><span id="detail-label">Code reference / target release / reason / revisit date</span> (optional)<input name="detail" id="detail" maxlength="200" size="34"></label>
+    <label>Comment<input name="comment" maxlength="1000" size="40"></label>
+    <label>Your name<input name="who" value="{{ who }}" required maxlength="60" size="14"></label>
+    <label>Recorded from<select name="channel"><option value="web">this page</option><option value="reply">a lead's email reply</option></select></label>
+    <button class="btn primary" type="submit">Save decision</button>
+  </form>
+  {% if decided|length > 1 or (decided and dstate.status != "decided") %}
+  <details style="margin-top:10px"><summary>All decisions ({{ decided|length }})</summary><table>
+    <tr><th>When</th><th>Rev</th><th>Decision</th><th>Detail</th><th>By</th><th>Via</th><th>Comment</th></tr>
+    {% for d in decided|reverse %}<tr><td class="nowrap muted">{{ d.decided_at|when }}</td><td>{{ d.rev }}</td><td>{{ d.decision }}</td><td>{{ d.detail }}</td><td>{{ d.decided_by }}</td><td>{{ d.channel }}</td><td>{{ d.comment }}</td></tr>{% endfor %}
+  </table></details>
+  {% endif %}
+  <script>
+  // The extra field's label follows the chosen decision; Monitor gets a date picker.
+  document.querySelectorAll('input[name=decision]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      document.getElementById('detail-label').textContent = r.getAttribute('data-label');
+      document.getElementById('detail').type = r.value === 'Monitor' ? 'date' : 'text';
+    });
+  });
+  </script>
 </div>
 
 <div class="card">
@@ -201,5 +239,10 @@
   {% else %}
   <p class="empty">No changes recorded since the baseline.</p>
   {% endif %}
+</div>
+<div class="card" id="timeline">
+  <h2>Timeline</h2>
+  {% if timeline %}<table>{% for when, what in timeline %}<tr><td class="nowrap muted" style="width:150px">{{ when|when }}</td><td>{{ what }}</td></tr>{% endfor %}</table>
+  {% else %}<p class="empty">Nothing yet.</p>{% endif %}
 </div>
 {% endblock %}

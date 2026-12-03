@@ -112,6 +112,28 @@ CREATE TABLE IF NOT EXISTS cr_route (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (spec, cr_no, rev)
 );
+
+-- Phase 10: a lead's decision per CR revision (newest row wins). channel: web | email | reply
+CREATE TABLE IF NOT EXISTS cr_decision (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    spec TEXT NOT NULL, cr_no TEXT NOT NULL, rev TEXT NOT NULL,
+    decision TEXT NOT NULL, detail TEXT, comment TEXT,
+    decided_by TEXT NOT NULL, decided_at TEXT NOT NULL, channel TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_decision_cr ON cr_decision(spec, cr_no);
+
+-- Phase 10: every email built (preview file or sent). kind: weekly | high | reminder | owner
+-- keys: JSON list of [spec, cr_no, rev] the email is about (for the timeline and reminders)
+CREATE TABLE IF NOT EXISTS cr_mail (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER, kind TEXT NOT NULL, module TEXT, to_addr TEXT, cc TEXT,
+    subject TEXT, keys TEXT, path TEXT, mode TEXT NOT NULL, created_at TEXT NOT NULL
+);
+
+-- Phase 10: decision-link tokens already used (single use). Only a hash is stored.
+CREATE TABLE IF NOT EXISTS cr_token_used (
+    token_hash TEXT PRIMARY KEY, used_at TEXT NOT NULL
+);
 """
 
 
@@ -319,6 +341,41 @@ class Store:
         """All overrides of one CR, every revision, oldest first (routing carries them forward)."""
         return self.db.execute("SELECT * FROM cr_override WHERE spec=? AND cr_no=? ORDER BY id",
                                (spec, cr_no)).fetchall()
+
+    # ---- decisions and mail (Phase 10) ---------------------------------------
+    def add_decision(self, key: tuple[str, str, str], decision: str, detail: str, comment: str,
+                     who: str, channel: str) -> None:
+        self.db.execute("INSERT INTO cr_decision (spec, cr_no, rev, decision, detail, comment, decided_by, "
+                        "decided_at, channel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (*key, decision, detail, comment, who, now_iso(), channel))
+        self.db.commit()
+
+    def decisions_for(self, spec: str, cr_no: str) -> list:
+        """All decisions of one CR (every revision), oldest first."""
+        return self.db.execute("SELECT * FROM cr_decision WHERE spec=? AND cr_no=? ORDER BY id",
+                               (spec, cr_no)).fetchall()
+
+    def use_token(self, token_hash: str) -> bool:
+        """Mark a decision-link token used. False if it was used before (single use)."""
+        try:
+            self.db.execute("INSERT INTO cr_token_used (token_hash, used_at) VALUES (?, ?)", (token_hash, now_iso()))
+            self.db.commit()
+            return True
+        except sqlite3.IntegrityError:          # PRIMARY KEY already there
+            return False
+
+    def log_mail(self, run_id: int | None, kind: str, module: str | None, to_addr: str, cc: str,
+                 subject: str, keys: list, path: str, mode: str) -> None:
+        self.db.execute("INSERT INTO cr_mail (run_id, kind, module, to_addr, cc, subject, keys, path, mode, "
+                        "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (run_id, kind, module, to_addr, cc, subject, json.dumps([list(k) for k in keys]),
+                         path, mode, now_iso()))
+        self.db.commit()
+
+    def mails_for_cr(self, spec: str, cr_no: str) -> list:
+        """Emails that mentioned this CR (any revision), oldest first."""
+        like = f'%["{spec}", "{cr_no}", %'
+        return self.db.execute("SELECT * FROM cr_mail WHERE keys LIKE ? ORDER BY id", (like,)).fetchall()
 
     # ---- events -------------------------------------------------------------
     def add_events(self, run_id: int, events: list[Event]) -> None:
