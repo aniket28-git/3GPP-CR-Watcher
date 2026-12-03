@@ -337,3 +337,17 @@ def test_web_override_flow(cfg):
     with Store(cfg.db_path) as st:
         o = st.overrides_by_key()[keys[0]][0]
     assert (o["field"], o["old"], o["new"], o["comment"]) == ("impact.RRC", "High", "Low", "rename only")
+
+
+def test_account_problem_stops_after_first_cr(cfg):
+    """Seen 3 Dec 2026: 'credit balance is too low' came back for every CR. Ask once, then stop."""
+    keys = with_covers(cfg, ["R2-2509476", "C1-257789", "R1-2509715"])
+    err = sm.http_error(400, '{"error":{"message":"Your credit balance is too low to access the Anthropic API."}}')
+    assert err.account_level
+    assert not sm.http_error(529, "overloaded").account_level and sm.http_error(401, "x").account_level
+    llm = FakeLlm(err)
+    stats = run_ai(cfg, keys, llm)
+    assert len(llm.calls) == 1 and len(stats.failed) == 1
+    assert "credit balance" in stats.summary_line
+    with Store(cfg.db_path) as st:
+        assert len(st.ai_by_key()) == 1          # the other two are simply asked next time

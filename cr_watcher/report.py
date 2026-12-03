@@ -19,6 +19,7 @@ from cr_watcher.config import Config
 from cr_watcher.fetch import build_url
 from cr_watcher.parse import RECORD_FIELDS, CrRecord
 from cr_watcher.store import Store
+from cr_watcher.routing import RoutingError, effective_route, load_owners
 from cr_watcher.summarize import effective
 from cr_watcher.tags import GENERATIONS, LAYERS, TagRules, bundles
 
@@ -71,6 +72,11 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
     cover_rows: dict = {}   # one entry per new/revised CR revision, for the summary box
     ai_rows = store.ai_by_key([(r["spec"], r["cr_no"], r["rev"]) for r in event_rows])
     overrides = store.overrides_by_key([(r["spec"], r["cr_no"], r["rev"]) for r in event_rows])
+    routes = store.routes_by_key([(r["spec"], r["cr_no"], r["rev"]) for r in event_rows])
+    try:
+        owners = load_owners(cfg.owners_file)
+    except RoutingError:
+        owners = None                     # routing not set up: rows simply show no owner
     empty = {"generation": [], "layer": [], "feature": []}
 
     # defaultdict(list): a dict that creates an empty list the first time a key is used.
@@ -98,6 +104,9 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         r["cover"] = cover_view(covers.get(key)) if r["event"] in ("new", "revised") else None
         # Phase 8: AI view (lead overrides applied) - only where an AI row or override exists
         r["ai"] = effective(ai_rows.get(key), overrides.get(key, [])) if r["event"] in ("new", "revised") else None
+        # Phase 9: owner / notify / pre-filter (lead reassignments of any revision applied)
+        r["route"] = (effective_route(routes[key], store.cr_overrides(r["spec"], r["cr_no"]), owners)
+                      if key in routes else None)
         if r["event"] in ("new", "revised"):
             cover_rows[key] = (r, r["cover"])
         by_spec[r["spec"]].append(r)
@@ -144,6 +153,8 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         "feat": sorted(present["feat"]),
     }
     # Cover-sheet box: how many were read, and why the others were not.
+    routed = [r for r in event_rows if r["route"]]
+    route_stats = {"routed": len(routed), "prefiltered": sum(1 for r in routed if r["route"]["prefiltered"])}
     cover_problems = []
     for (r, c) in cover_rows.values():
         if c is None:
@@ -173,6 +184,7 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         "bundles": run_bundles,
         "cover_problems": cover_problems,
         "cover_stats": cover_stats,
+        "route_stats": route_stats,
         "filters": filters,
         "errors": (run["errors"] or "").splitlines(),
         "releases": f"Rel-{cfg.min_release}+",

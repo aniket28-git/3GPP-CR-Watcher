@@ -10,6 +10,40 @@
 
 <p style="margin:-12px 0 18px">{% for g in tags.generation %}<a class="tag g" href="{{ url_for('crs', gen=g) }}">{{ g }}</a>{% endfor %}{% for l in tags.layer %}<a class="tag l" href="{{ url_for('crs', layer=l) }}">{{ l }}</a>{% endfor %}{% for f in tags.feature %}<a class="tag f" href="{{ url_for('crs', feature=f) }}">{{ f }}</a>{% endfor %}</p>
 
+{# ---- Phase 9: routing ---- #}
+{% set ro = routes.get(latest.rev) %}
+<div class="card" id="routing">
+  <h2>Owner and routing</h2>
+  {% if ro %}
+    <p style="margin:0">Owner: <strong>{{ ro.owner_lead or ro.owner }}</strong>{% if ro.owner_email %} <span class="muted">&lt;{{ ro.owner_email }}&gt;</span>{% endif %}
+      {% if ro.notify_leads %} · notify: {{ ro.notify_leads|join(", ") }}{% endif %}</p>
+    <p class="muted" style="margin:4px 0 0">
+      {% if ro.source == "lead" %}✎ {{ ro.rule_id }}{% if ro.reassigned.comment %}: “{{ ro.reassigned.comment }}”{% endif %} · rules said {{ owners.lead(ro.auto_owner) if owners else ro.auto_owner }}
+      {% elif ro.source == "ai-suggested" %}<span class="ai-lbl">AI suggestion</span> no rule in owners.yaml matched – please confirm or reassign
+      {% elif ro.source == "fallback" %}No rule in owners.yaml matched; sent to the fallback owner
+      {% else %}By {{ ro.rule_id }} in owners.yaml{% endif %} · rev {{ latest.rev }} · updated {{ ro.updated_at|when }}</p>
+    {% if ro.prefiltered %}
+    <p style="margin:10px 0 0"><span class="pre-badge">Pre-filtered</span> {{ ro.reason }}. It is still listed; restore it if it does concern the product.</p>
+    {% elif ro.restored %}
+    <p class="muted" style="margin:10px 0 0">Was pre-filtered ({{ ro.reason or "product.yaml" }}); restored by {{ ro.restored.who }}.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('route_action', spec=spec, cr_no=cr_no, rev=latest.rev) }}" class="override" style="margin-top:12px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Your name <input name="who" value="{{ who }}" required maxlength="60" size="14"></label>
+      {% if owners %}<label>Module <select name="owner">{% for k, m in owners.modules.items() %}<option value="{{ k }}" {{ 'selected' if k == ro.owner }}>{{ m.lead }} ({{ k }})</option>{% endfor %}</select></label>{% endif %}
+      <label>Comment <input name="comment" maxlength="500" size="28" placeholder="why (optional)"></label>
+      <button type="submit" name="action" value="reassign">Reassign</button>
+      {% if ro.source in ("ai-suggested", "fallback") %}<button type="submit" name="action" value="confirm">Confirm owner</button>{% endif %}
+      {% if ro.prefiltered %}<button type="submit" name="action" value="restore">Restore (not pre-filtered)</button>
+      {% elif ro.restored %}<button type="submit" name="action" value="prefilter">Pre-filter again</button>{% endif %}
+    </form>
+  {% elif routing_error %}
+    <p class="empty">Routing is not set up: {{ routing_error }}</p>
+  {% else %}
+    <p class="empty">Not routed yet. CRs are routed in the weekly run; for older ones run <code>.venv\Scripts\python -m cr_watcher route</code>.</p>
+  {% endif %}
+</div>
+
 <div class="card">
   <h2>Revisions</h2>
   <table>

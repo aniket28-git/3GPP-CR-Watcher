@@ -60,7 +60,23 @@ DEFAULT_RUBRIC = {
 # ---- clients --------------------------------------------------------------------------------
 
 class LlmError(Exception):
-    """The LLM could not be reached or answered with an error."""
+    """The LLM could not be reached or answered with an error.
+
+    account_level=True: the problem is the account, not this CR (no credit, bad key,
+    access refused). Asking again for the next CR would fail the same way, so the run
+    stops calling the LLM after the first such error.
+    """
+
+    def __init__(self, message: str, account_level: bool = False):
+        super().__init__(message)
+        self.account_level = account_level
+
+
+def http_error(status: int, text: str) -> LlmError:
+    """LlmError for a non-200 answer; flags account-wide problems."""
+    low = text.lower()
+    account = status in (401, 403) or "credit balance" in low or "billing" in low or "quota" in low
+    return LlmError(f"HTTP {status}: {text[:300]}", account_level=account)
 
 
 class LlmClient(Protocol):
@@ -91,7 +107,7 @@ class AnthropicClient:
         except requests.RequestException as exc:
             raise LlmError(f"{type(exc).__name__}: {exc}") from exc
         if r.status_code != 200:
-            raise LlmError(f"HTTP {r.status_code}: {r.text[:300]}")
+            raise http_error(r.status_code, r.text)
         data = r.json()
         # The answer is a list of content blocks; we only ask for text.
         return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
@@ -118,7 +134,7 @@ class OpenAICompatibleClient:
         except requests.RequestException as exc:
             raise LlmError(f"{type(exc).__name__}: {exc}") from exc
         if r.status_code != 200:
-            raise LlmError(f"HTTP {r.status_code}: {r.text[:300]}")
+            raise http_error(r.status_code, r.text)
         return r.json()["choices"][0]["message"]["content"] or ""
 
 
@@ -296,8 +312,11 @@ class AiStats:
 
     @property
     def summary_line(self) -> str:
-        if self.off_reason:
+        if self.off_reason and not (self.done or self.failed):
             return f"AI summaries: off - {self.off_reason}"
+        if self.off_reason:
+            return (f"AI summaries: {self.done} new, {len(self.failed)} unavailable, then "
+                    f"{self.off_reason[:200]}")
         return (f"AI summaries: {self.done} new, {self.cached} unchanged (cached), "
                 f"{self.no_cover} without a cover sheet, {len(self.failed)} unavailable")
 
@@ -340,6 +359,11 @@ def summarize(store, cfg: Config, keys: list[tuple[str, str, str]], client: Opti
                           input_hash=h, error=str(exc)[:500])
             stats.failed.append(f"{label}: {exc}")
             log.warning("%s: AI unavailable - %s", label, exc)
+            if getattr(exc, "account_level", False):
+                # Same answer for every other CR: stop here. The rest keep no AI row, so the
+                # next run (or `summarize`) asks for them once the account is fixed.
+                stats.off_reason = f"stopped after an account problem - {exc}"
+                break
         except Exception as exc:  # noqa: BLE001 - one CR must never stop the run
             store.save_ai(key, UNAVAILABLE, None, model=client.model, prompt_version=PROMPT_VERSION,
                           input_hash=h, error=f"{type(exc).__name__}: {exc}"[:500])

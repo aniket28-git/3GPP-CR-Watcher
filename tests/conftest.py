@@ -37,4 +37,6 @@ def cfg(tmp_path) -> Config:
         db_path=tmp_path / "cr.db",
         cache_dir=tmp_path / "cache",
         request_delay_s=0,
+        owners_file=FIXTURES / "routing" / "owners.yaml",    # Phase 9: fixed test copies
+        product_file=FIXTURES / "routing" / "product.yaml",
     )

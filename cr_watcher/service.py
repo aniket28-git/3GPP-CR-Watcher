@@ -21,6 +21,7 @@ import requests
 from cr_watcher.config import Config
 from cr_watcher.diff import Event, diff_spec
 from cr_watcher.enrich import EnrichStats, TDocDownloader, enrich
+from cr_watcher.routing import RouteStats, route_all
 from cr_watcher.summarize import AiStats, LlmClient, make_client, summarize
 from cr_watcher.fetch import Fetcher, FetchResult
 from cr_watcher.parse import ParseError
@@ -51,6 +52,7 @@ class RunResult:
     incomplete: list[str] = field(default_factory=list)  # specs where the portal hid some rows
     covers: Optional[EnrichStats] = None                # Phase 7 cover-sheet step
     ai: Optional[AiStats] = None                        # Phase 8 AI step
+    routing: Optional[RouteStats] = None                # Phase 9 routing step
     digest: Optional[Path] = None
 
 
@@ -176,6 +178,15 @@ def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progre
             result.ai = run_ai(st, cfg, keys, llm, progress, len(specs))
             log.info("%s", result.ai.summary_line)
 
+        # Phase 9: route this run's CRs, and re-route every CR routed before, so an edited
+        # owners.yaml takes effect on the next run. Rules are cheap; the LLM is only asked
+        # (for a suggestion) when no rule matches and none was suggested for this file version.
+        route_keys = list(dict.fromkeys(keys + list(st.routes_by_key().keys())))
+        if route_keys:
+            client = llm if llm is not None else make_client(cfg)[0]
+            result.routing = route_all(st, cfg, route_keys, client)
+            log.info("%s", result.routing.summary_line)
+
         st.finish_run(result.run_id, result.specs_done, result.errors + result.incomplete)
         if digest:
             progress("Writing digest ...", len(specs), len(specs))
@@ -256,3 +267,15 @@ def summarize_stored(cfg: Config, llm: Optional[LlmClient] = None, specs: Option
     with Store(cfg.db_path) as st:
         keys = [tuple(r) for r in st.db.execute(sql, args).fetchall()]
         return summarize(st, cfg, keys, client, progress=progress, force=force)
+
+
+def route_stored(cfg: Config, llm: Optional[LlmClient] = None, limit: int = 200,
+                 use_ai: bool = True) -> RouteStats:
+    """Route the newest stored CRs that have a cover sheet (for `python -m cr_watcher route`)."""
+    client = (llm if llm is not None else make_client(cfg)[0]) if use_ai else None
+    with Store(cfg.db_path) as st:
+        keys = [tuple(r) for r in st.db.execute(
+            "SELECT spec, cr_no, rev FROM cr_cover ORDER BY substr(wg_doc, instr(wg_doc, '-') + 1) DESC LIMIT ?",
+            (limit,)).fetchall()]
+        keys = list(dict.fromkeys(keys + list(st.routes_by_key().keys())))
+        return route_all(st, cfg, keys, client)

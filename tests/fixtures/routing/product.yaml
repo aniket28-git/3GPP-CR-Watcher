@@ -1,0 +1,24 @@
+# product.yaml - what the product supports, used to PRE-FILTER CRs (Phase 9).
+# PLACEHOLDER: adjust with your team. Pre-filtered CRs are never hidden: they are still
+# stored, listed with their reason, and can be restored with one click on the CR page.
+
+generations: [LTE, NR]           # a CR only about other generations is pre-filtered
+
+# feature -> first release the product supports, "undecided", or "no".
+# Only "no" pre-filters. (Feature names are the Phase 6 tags.)
+features:
+  NTN: "Rel-19"
+  IoT NTN: "Rel-18"
+  RedCap: "undecided"
+  Sidelink: "no"
+  Ambient IoT: "no"
+
+# Extra rules, first match gives the reason. Each has ONE condition plus a reason:
+#   category: D               CR category (or a list)
+#   ai_all_layers: "Low|None"  every UE layer rated Low or None by the AI (after lead corrections)
+#   generation: [2G, 3G]       the CR's generations are all in this list
+#   feature: [Sidelink]        the CR has one of these feature tags
+prefilter:
+  - {category: "D", reason: "editorial"}
+  - {ai_all_layers: "Low|None", reason: "no UE impact (AI)"}
+  - {generation: ["2G", "3G"], reason: "not in product"}

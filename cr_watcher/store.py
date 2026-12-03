@@ -7,6 +7,7 @@ the whole database is the single file data/cr.db.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -98,6 +99,19 @@ CREATE TABLE IF NOT EXISTS cr_override (
     who TEXT NOT NULL, at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_override_key ON cr_override(spec, cr_no, rev);
+
+-- Phase 9: automatic routing result (cr_watcher/routing.py), recomputed every run.
+-- A lead's reassignment / restore lives in cr_override (field 'owner' / 'prefilter')
+-- and is applied on top when shown, so it survives every re-route.
+CREATE TABLE IF NOT EXISTS cr_route (
+    spec TEXT NOT NULL, cr_no TEXT NOT NULL, rev TEXT NOT NULL,
+    owner TEXT NOT NULL, notify TEXT,     -- notify: JSON list of module keys
+    rule_id TEXT, source TEXT NOT NULL,   -- rule | ai-suggested | fallback
+    prefiltered INTEGER NOT NULL DEFAULT 0, reason TEXT,
+    owners_digest TEXT,                   -- which owners.yaml version produced it
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (spec, cr_no, rev)
+);
 """
 
 
@@ -285,6 +299,26 @@ class Store:
         self.db.execute("INSERT INTO cr_override (spec, cr_no, rev, field, old, new, comment, who, at) "
                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (*key, field, old, new, comment, who, now_iso()))
         self.db.commit()
+
+    # ---- routing (Phase 9) ----------------------------------------------------
+    def routes_by_key(self, keys: list[tuple[str, str, str]] | None = None) -> dict:
+        rows = self.db.execute("SELECT * FROM cr_route").fetchall()
+        wanted = set(keys) if keys is not None else None
+        return {(r["spec"], r["cr_no"], r["rev"]): r for r in rows
+                if wanted is None or (r["spec"], r["cr_no"], r["rev"]) in wanted}
+
+    def save_route(self, key: tuple[str, str, str], owner: str, notify: list[str], rule_id: str,
+                   source: str, prefiltered: bool, reason: str, owners_digest: str) -> None:
+        self.db.execute(
+            """INSERT OR REPLACE INTO cr_route (spec, cr_no, rev, owner, notify, rule_id, source,
+                   prefiltered, reason, owners_digest, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (*key, owner, json.dumps(notify), rule_id, source, int(prefiltered), reason, owners_digest, now_iso()))
+        self.db.commit()
+
+    def cr_overrides(self, spec: str, cr_no: str) -> list:
+        """All overrides of one CR, every revision, oldest first (routing carries them forward)."""
+        return self.db.execute("SELECT * FROM cr_override WHERE spec=? AND cr_no=? ORDER BY id",
+                               (spec, cr_no)).fetchall()
 
     # ---- events -------------------------------------------------------------
     def add_events(self, run_id: int, events: list[Event]) -> None:
