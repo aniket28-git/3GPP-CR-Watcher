@@ -62,6 +62,24 @@ def distinct(con: sqlite3.Connection, column: str) -> list[str]:
         f"SELECT DISTINCT {column} FROM cr WHERE {column} <> '' ORDER BY {column}").fetchall()]
 
 
+TAG_FILTERS = {"gen": "generation", "layer": "layer", "feature": "feature"}  # URL arg -> cr_tag.kind
+
+
+def tag_values(con: sqlite3.Connection, kind: str) -> list[str]:
+    return [r[0] for r in con.execute("SELECT DISTINCT value FROM cr_tag WHERE kind=? ORDER BY value", (kind,))]
+
+
+def tags_for(con: sqlite3.Connection, keys: list[tuple[str, str, str]]) -> dict:
+    """{(spec, cr_no, rev): {"generation": [...], "layer": [...], "feature": [...]}} for these keys only."""
+    out: dict = {}
+    for spec, cr_no, rev in keys:
+        for kind, value in con.execute(
+                "SELECT kind, value FROM cr_tag WHERE spec=? AND cr_no=? AND rev=? ORDER BY kind, value",
+                (spec, cr_no, rev)):
+            out.setdefault((spec, cr_no, rev), {"generation": [], "layer": [], "feature": []})[kind].append(value)
+    return out
+
+
 def search_crs(con: sqlite3.Connection, f: dict, page: int) -> tuple[list[dict], int]:
     """Filter the cr table. Every user value goes in as a ? parameter (no SQL injection)."""
     where, params = [], []
@@ -69,6 +87,11 @@ def search_crs(con: sqlite3.Connection, f: dict, page: int) -> tuple[list[dict],
         if f.get(col):
             where.append(f"{col} = ?")
             params.append(f[col])
+    for arg, kind in TAG_FILTERS.items():
+        if f.get(arg):
+            where.append("EXISTS (SELECT 1 FROM cr_tag t WHERE t.spec = cr.spec AND t.cr_no = cr.cr_no "
+                         "AND t.rev = cr.rev AND t.kind = ? AND t.value = ?)")
+            params += [kind, f[arg]]
     if f.get("q"):
         like = f"%{f['q']}%"
         where.append("(title LIKE ? OR wi LIKE ? OR wg_doc LIKE ? OR tsg_doc LIKE ? OR wg_source LIKE ? OR cr_no = ?)")
@@ -80,6 +103,19 @@ def search_crs(con: sqlite3.Connection, f: dict, page: int) -> tuple[list[dict],
             ORDER BY spec, CAST(cr_no AS INTEGER) DESC, rev DESC
             LIMIT {PAGE_SIZE} OFFSET {max(page - 1, 0) * PAGE_SIZE}""", params).fetchall()
     return [dict(r) for r in rows], total
+
+
+def related_crs(con: sqlite3.Connection, latest: dict, no_bundle_pattern) -> list[dict]:
+    """Other CRs with the same first work item and the same meeting (TSG, else WG): the bundle."""
+    wi = (latest.get("wi") or "").split(",")[0].strip()
+    meeting = latest.get("tsg_meeting") or latest.get("wg_meeting")
+    if not wi or not meeting or no_bundle_pattern.search(wi):
+        return []
+    rows = con.execute(
+        """SELECT * FROM cr WHERE (wi = ? OR wi LIKE ?) AND (tsg_meeting = ? OR (tsg_meeting = '' AND wg_meeting = ?))
+           AND NOT (spec = ? AND cr_no = ?) ORDER BY spec, cr_no, rev""",
+        (wi, wi + ",%", meeting, meeting, latest["spec"], latest["cr_no"])).fetchall()
+    return [dict(r) for r in rows]
 
 
 def cr_history(con: sqlite3.Connection, spec: str, cr_no: str) -> tuple[list[dict], list[dict]]:

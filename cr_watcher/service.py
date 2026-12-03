@@ -24,6 +24,7 @@ from cr_watcher.fetch import Fetcher, FetchResult
 from cr_watcher.parse import ParseError
 from cr_watcher.report import write_digest
 from cr_watcher.store import Store
+from cr_watcher.tags import TagRules
 
 log = logging.getLogger("cr_watcher")
 
@@ -76,6 +77,7 @@ def _incomplete_note(res: FetchResult) -> str | None:
 
 
 def backfill(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progress = _noop) -> RunResult:
+    rules = TagRules(cfg.tag_rules)
     with Store(cfg.db_path) as st:
         result = RunResult(run_id=st.start_run("backfill"), kind="backfill")
         for spec, res, err in fetch_specs(fetcher, specs, progress):
@@ -83,6 +85,7 @@ def backfill(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progress
                 result.errors.append(err)
                 continue
             st.upsert(res.records)
+            st.replace_rule_tags(res.records, rules)
             result.specs_done.append(spec)
             note = _incomplete_note(res)
             if note:
@@ -94,6 +97,7 @@ def backfill(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progress
 
 def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progress = _noop,
                digest: bool = True) -> RunResult:
+    rules = TagRules(cfg.tag_rules)
     with Store(cfg.db_path) as st:
         result = RunResult(run_id=st.start_run("run"), kind="run")
         for spec, res, err in fetch_specs(fetcher, specs, progress):
@@ -108,6 +112,7 @@ def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progre
                 # Spec never seen (e.g. just added to config): baseline it quietly.
                 log.info("%s: no stored state - stored as baseline, no events", spec)
                 st.upsert(res.records)
+                st.replace_rule_tags(res.records, rules)
                 result.specs_done.append(spec)
                 result.baselined.append(spec)
                 continue
@@ -119,6 +124,7 @@ def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progre
                     log.info("%s: %d stored rows no longer listed (ignored)", spec, len(gone))
             st.delete_keys(superseded)
             st.upsert(res.records)
+            st.replace_rule_tags(res.records, rules)
             st.add_events(result.run_id, events)
             result.events += events
             result.specs_done.append(spec)
@@ -130,3 +136,15 @@ def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progre
             result.digest = write_digest(st, cfg, result.run_id)
     progress("Done", len(specs), len(specs))
     return result
+
+
+def retag(cfg: Config) -> dict:
+    """Recompute rule tags for every stored CR (after editing tag_rules). No network."""
+    rules = TagRules(cfg.tag_rules)
+    counts: dict[str, int] = {}
+    with Store(cfg.db_path) as st:
+        for spec in st.specs_in_db():
+            recs = list(st.load_spec(spec).values())
+            st.replace_rule_tags(recs, rules)
+            counts[spec] = len(recs)
+    return counts

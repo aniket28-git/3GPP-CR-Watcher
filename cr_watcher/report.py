@@ -16,7 +16,9 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from cr_watcher import __version__
 from cr_watcher.config import Config
 from cr_watcher.fetch import build_url
+from cr_watcher.parse import RECORD_FIELDS, CrRecord
 from cr_watcher.store import Store
+from cr_watcher.tags import GENERATIONS, LAYERS, TagRules, bundles
 
 TEMPLATE_DIR = Path(__file__).parent / "templates"
 EVENT_ORDER = {"new": 0, "revised": 1, "status_change": 2}
@@ -46,13 +48,20 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
     prev = store.previous_run(run_id)
 
     cat_rank = {c: i for i, c in enumerate(cfg.categories_first)}
+    event_rows = [dict(r) for r in store.events_for_run(run_id)]
+    tags = store.tags_by_key([(r["spec"], r["cr_no"], r["rev"]) for r in event_rows])
+    empty = {"generation": [], "layer": [], "feature": []}
 
     # defaultdict(list): a dict that creates an empty list the first time a key is used.
     by_spec: dict[str, list[dict]] = defaultdict(list)
     counts: dict[str, dict[str, int]] = defaultdict(lambda: {"new": 0, "revised": 0, "status_change": 0})
 
-    for row in store.events_for_run(run_id):
-        r = dict(row)  # sqlite3.Row -> plain dict for the template
+    for r in event_rows:
+        t = tags.get((r["spec"], r["cr_no"], r["rev"]), empty)
+        r["gens"], r["layers"], r["features"] = t["generation"], t["layer"], t["feature"]
+        # data-* attributes for the filter bar ("|" separated, read by the page's script)
+        r["f_gen"], r["f_layer"], r["f_feat"] = "|".join(r["gens"]), "|".join(r["layers"]), "|".join(r["features"])
+        r["anchor"] = f"cr-{r['spec']}-{r['cr_no']}-{r['rev']}".replace(".", "").replace(":", "-")
         r["cr_label"] = "(no CR # yet)" if r["cr_no"].startswith("TBD:") else r["cr_no"]
         r["wg_link"] = TDOC_VIEW.format(r["wg_doc"]) if r["wg_doc"] else None
         r["wg_dl"] = TDOC_DOWNLOAD.format(r["wg_doc"]) if r["wg_doc"] else None
@@ -84,6 +93,28 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         })
 
     totals = {k: sum(c[k] for c in counts.values()) for k in ("new", "revised", "status_change")}
+
+    # Feature bundles among this run's changed CRs (one entry per CR revision)
+    recs, anchors = [], {}
+    for r in event_rows:
+        rec = CrRecord(**{k: (r[k] or "") for k in RECORD_FIELDS})
+        if rec.key not in anchors:
+            anchors[rec.key] = r["anchor"]
+            recs.append(rec)
+    run_bundles = [
+        {**b, "items": [{"label": f"{x.spec} CR {x.cr_no} rev {x.rev}", "title": x.title,
+                         "anchor": anchors[x.key]} for x in b["records"]],
+         "spec_list": ", ".join(f"{sp} ×{n}" for sp, n in sorted(b["specs"].items()))}
+        for b in bundles(recs, TagRules(cfg.tag_rules))
+    ]
+    present = {k: set() for k in ("gen", "layer", "feat")}
+    for r in event_rows:
+        present["gen"].update(r["gens"]); present["layer"].update(r["layers"]); present["feat"].update(r["features"])
+    filters = {
+        "gen": [g for g in GENERATIONS if g in present["gen"]],
+        "layer": [l for l in LAYERS if l in present["layer"]],
+        "feat": sorted(present["feat"]),
+    }
     started = datetime.fromisoformat(run["started_at"]).astimezone()
     since = datetime.fromisoformat(prev["started_at"]).astimezone() if prev else None
     return {
@@ -92,6 +123,8 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         "since": since.strftime("%d %b %Y") if since else None,
         "sections": sections,
         "totals": totals,
+        "bundles": run_bundles,
+        "filters": filters,
         "errors": (run["errors"] or "").splitlines(),
         "releases": f"Rel-{cfg.min_release}+",
         "categories_first": cfg.categories_first,

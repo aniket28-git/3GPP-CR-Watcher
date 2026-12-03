@@ -13,6 +13,7 @@ from pathlib import Path
 
 from cr_watcher.diff import Event
 from cr_watcher.parse import RECORD_FIELDS, CrRecord
+from cr_watcher.tags import TagRules
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS run (
@@ -48,6 +49,17 @@ CREATE TABLE IF NOT EXISTS cr_event (
     new_status TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_event_run ON cr_event(run_id);
+
+-- Phase 6: generation / layer / feature tags. source = 'rule' (re-computed every
+-- run), later 'ai' or 'manual' (never overwritten by the rules).
+CREATE TABLE IF NOT EXISTS cr_tag (
+    spec TEXT NOT NULL, cr_no TEXT NOT NULL, rev TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('generation', 'layer', 'feature')),
+    value TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'rule',
+    PRIMARY KEY (spec, cr_no, rev, kind, value)
+);
+CREATE INDEX IF NOT EXISTS ix_tag_value ON cr_tag(kind, value);
 """
 
 
@@ -127,7 +139,34 @@ class Store:
 
     def delete_keys(self, keys: list[tuple[str, str, str]]) -> None:
         self.db.executemany("DELETE FROM cr WHERE spec=? AND cr_no=? AND rev=?", keys)
+        self.db.executemany("DELETE FROM cr_tag WHERE spec=? AND cr_no=? AND rev=?", keys)
         self.db.commit()
+
+    # ---- tags (Phase 6) -------------------------------------------------------
+    def replace_rule_tags(self, records: list[CrRecord], rules: TagRules) -> int:
+        """Recompute rule tags for these records; 'ai'/'manual' tags are kept. Returns tags written."""
+        keys = [r.key for r in records]
+        self.db.executemany("DELETE FROM cr_tag WHERE spec=? AND cr_no=? AND rev=? AND source='rule'", keys)
+        rows = [(r.spec, r.cr_no, r.rev, t.kind, t.value, t.source) for r in records for t in rules.tag(r)]
+        self.db.executemany("INSERT OR IGNORE INTO cr_tag (spec, cr_no, rev, kind, value, source) "
+                            "VALUES (?, ?, ?, ?, ?, ?)", rows)
+        self.db.commit()
+        return len(rows)
+
+    def specs_in_db(self) -> list[str]:
+        return [r[0] for r in self.db.execute("SELECT DISTINCT spec FROM cr ORDER BY spec")]
+
+    def tags_by_key(self, keys: list[tuple[str, str, str]] | None = None) -> dict:
+        """{(spec, cr_no, rev): {"generation": [...], "layer": [...], "feature": [...]}}"""
+        rows = self.db.execute("SELECT spec, cr_no, rev, kind, value FROM cr_tag").fetchall()
+        wanted = set(keys) if keys is not None else None
+        out: dict = {}
+        for spec, cr_no, rev, kind, value in rows:
+            key = (spec, cr_no, rev)
+            if wanted is not None and key not in wanted:
+                continue
+            out.setdefault(key, {"generation": [], "layer": [], "feature": []})[kind].append(value)
+        return out
 
     def count(self, spec: str | None = None) -> int:
         if spec:
