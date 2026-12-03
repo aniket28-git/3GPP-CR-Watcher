@@ -1,0 +1,61 @@
+{# Phase 11: weekly overview. Inline styles only, so the same block works in the web page,
+   the HTML digest and the tool owner's email (mail clients drop <style> blocks).
+   Needs: ov (narrative.overview()), base (URL of the web UI for links). #}
+{% set h = ov.headline %}
+<div style="font-family:Segoe UI,Arial,sans-serif;color:#1f2937">
+<h2 style="margin:0 0 4px;font-size:20px;color:#0f172a;border:0">This week: {{ h.changes }} CR change{{ "" if h.changes == 1 else "s" }}{% if h.crs != h.changes %} on {{ h.crs }} CR revisions{% endif %}, {{ h.high }} High impact for our stack</h2>
+<p style="margin:0 0 14px;font-size:13.5px;color:#475569">Run #{{ ov.run_id }} · {{ ov.run_date }} · {{ h.specs }} spec{{ "" if h.specs == 1 else "s" }}{% if h.plenary %} · after {{ h.plenary }}{% endif %}
+ · {{ h.prefiltered }} pre-filtered as not applicable · {{ h.rated }} of {{ h.crs }} rated by the AI</p>
+
+<div style="overflow-x:auto;margin-bottom:16px">
+<table style="border-collapse:collapse;width:100%;font-size:13.5px">
+<tr><th style="text-align:left;padding:7px 9px;background:#f8fafc;border:1px solid #e5e9ef;font-size:12px;color:#475569">Generation</th>
+{% for c in ov.matrix.cols %}<th style="padding:7px 9px;background:#f8fafc;border:1px solid #e5e9ef;font-size:12px;color:#475569">{{ c }}</th>{% endfor %}
+<th style="padding:7px 9px;background:#f8fafc;border:1px solid #e5e9ef;font-size:12px;color:#475569">Total</th></tr>
+{% for r in ov.matrix.rows %}
+<tr><td style="padding:7px 9px;border:1px solid #e5e9ef;font-weight:600;white-space:nowrap">{{ r.label }}</td>
+{% if r.gen == "6G" and not r.total %}<td colspan="{{ ov.matrix.cols|length + 1 }}" style="padding:7px 9px;border:1px solid #e5e9ef;color:#64748b;font-size:12.5px">{{ ov.matrix.six_g_text }}</td>
+{% else %}
+{% for c in ov.matrix.cols %}{% set cell = r.cells[c] %}
+<td style="padding:7px 9px;border:1px solid #e5e9ef;text-align:center">{% if cell.n %}<a href="{{ base }}/crs?run={{ ov.run_id }}&amp;gen={{ r.gen|urlencode }}&amp;layer={{ c|urlencode }}" style="color:#1d4ed8;text-decoration:none">{{ cell.n }}</a>{% if cell.high %}<span style="display:block;font-size:11px;font-weight:700;color:#991b1b">{{ cell.high }} High</span>{% endif %}{% else %}<span style="color:#cbd5e1">0</span>{% endif %}</td>
+{% endfor %}
+<td style="padding:7px 9px;border:1px solid #e5e9ef;text-align:center;font-weight:700">{% if r.total %}<a href="{{ base }}/crs?run={{ ov.run_id }}&amp;gen={{ r.gen|urlencode }}" style="color:#1d4ed8;text-decoration:none">{{ r.total }}</a>{% if r.high %}<span style="display:block;font-size:11px;color:#991b1b">{{ r.high }} High</span>{% endif %}{% else %}<span style="color:#cbd5e1">0</span>{% endif %}</td>
+{% endif %}</tr>
+{% endfor %}
+</table>
+<p style="margin:4px 0 0;font-size:12px;color:#64748b">CR revisions with any change this run, per generation and layer tag (a CR can count in several cells). Click a number to list the CRs.</p>
+</div>
+
+{% if ov.narrative %}
+{% for n in ov.narrative %}
+<div style="border:1px solid #e5e9ef;border-radius:10px;padding:12px 16px;margin-bottom:12px">
+<strong style="font-size:15px">{{ n.label }} this week</strong> <span style="font-size:11px;font-weight:600;color:#6d28d9;background:#f3e8ff;padding:1px 7px;border-radius:4px">AI summary · from this week's CR summaries</span>
+<ul style="margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.55">
+{% for b in n.bullets %}<li>{{ b.text }}{% if b.links %} <span style="font-size:12.5px">({% for ref, spec, no in b.links %}<a href="{{ base }}/cr/{{ spec }}/{{ no }}" style="color:#1d4ed8;text-decoration:none">{{ ref }}</a>{% if not loop.last %}, {% endif %}{% endfor %})</span>{% endif %}</li>{% endfor %}
+</ul></div>
+{% endfor %}
+{% elif h.crs %}
+<p style="font-size:13px;color:#64748b">No AI narrative for this run (it needs AI summaries; see the run log).</p>
+{% endif %}
+
+{% if ov.bundles %}
+<div style="margin-bottom:14px"><strong style="font-size:15px">Feature bundles</strong>
+{% for b in ov.bundles %}<div style="border-top:1px solid #edf0f4;padding:8px 0;font-size:13.5px"><strong>{{ b.wi }}</strong> · {{ b.meeting }} · {{ b.n }} CRs: {{ b.specs }}
+{% if b.high %}<span style="color:#991b1b;font-weight:600"> · {{ b.high }} High</span>{% endif %}{% if b.owners %}<span style="color:#475569"> · owners: {{ b.owners|join(", ") }}</span>{% endif %}</div>{% endfor %}
+</div>
+{% endif %}
+
+{% if ov.teams %}
+<div><strong style="font-size:15px">Decision progress per team</strong>
+<table style="border-collapse:collapse;font-size:13.5px;margin-top:6px;width:auto">
+<tr style="font-size:12px;color:#475569"><th style="text-align:left;padding:6px 10px">Team</th><th style="padding:6px 10px;text-align:right">To decide</th><th style="padding:6px 10px;text-align:right">High</th><th style="padding:6px 10px;text-align:right">Overdue</th><th style="padding:6px 10px;text-align:right">Decided</th><th style="padding:6px 10px;text-align:right">Pre-filtered</th></tr>
+{% for t in ov.teams %}<tr><td style="padding:6px 10px;border-top:1px solid #edf0f4"><a href="{{ base }}/queue/{{ t.module }}" style="color:#1d4ed8;text-decoration:none">{{ t.lead }}</a></td>
+<td style="padding:6px 10px;border-top:1px solid #edf0f4;text-align:right">{{ t.to_decide }}</td>
+<td style="padding:6px 10px;border-top:1px solid #edf0f4;text-align:right;color:#991b1b">{{ t.high }}</td>
+<td style="padding:6px 10px;border-top:1px solid #edf0f4;text-align:right;{% if t.overdue %}color:#92400e;font-weight:700{% endif %}">{{ t.overdue }}</td>
+<td style="padding:6px 10px;border-top:1px solid #edf0f4;text-align:right">{{ t.decided }}</td>
+<td style="padding:6px 10px;border-top:1px solid #edf0f4;text-align:right">{{ t.prefiltered }}</td></tr>{% endfor %}
+</table>
+<p style="margin:4px 0 0;font-size:12px;color:#64748b">Overdue = undecided and first emailed at least the reminder period ago.</p></div>
+{% endif %}
+</div>

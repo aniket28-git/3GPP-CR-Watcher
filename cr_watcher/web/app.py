@@ -170,7 +170,7 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
     def crs():
         filters = {k: request.args.get(k, "").strip() for k in
                    ("spec", "release", "category", "wg_status", "tsg_status", "q", "gen", "layer", "feature",
-                    "owner", "prefiltered")}
+                    "owner", "prefiltered", "run")}
         page = max(request.args.get("page", 1, type=int), 1)
         con = db()
         try:
@@ -436,6 +436,19 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
     def forbidden(_):
         return render_template("message.html", title="Not allowed",
                                text="The request was refused (missing or wrong security token). Reload the page and try again."), 403
+
+    # ---- Phase 11: weekly overview ("This week") ------------------------------------------
+    @app.get("/overview")
+    @app.get("/overview/<int:run_id>")
+    def overview_page(run_id: Optional[int] = None):
+        from cr_watcher.narrative import overview, render_section
+        with Store(state["cfg"].db_path) as st:
+            run_id = run_id or st.latest_run_id("run")
+            ov = overview(st, state["cfg"], run_id) if run_id else None
+            runs = [r["run_id"] for r in st.db.execute(
+                "SELECT run_id FROM run WHERE kind='run' AND finished_at IS NOT NULL ORDER BY run_id DESC LIMIT 12")]
+        html = render_section(ov, "") if ov else ""
+        return render_template("overview.html", ov=ov, section=html, runs=runs, run_id=run_id)
 
     # Phase 10 pages (decisions, decision links, My queue, export, outbox)
     from cr_watcher.web import leads

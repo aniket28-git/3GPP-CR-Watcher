@@ -60,6 +60,10 @@
   categories {{ categories_first|join(", ") }} listed first
 </div>
 
+{% if overview_html is defined and overview_html %}
+<div style="border:1px solid #d0d7de;border-radius:10px;padding:16px 18px;margin:12px 0 20px">{{ overview_html|safe }}</div>
+{% endif %}
+
 {% if errors %}
 <div class="errors"><strong>Problems in this run – changes for these specs may be missing from this digest:</strong>
   <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>

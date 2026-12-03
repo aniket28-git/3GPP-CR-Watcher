@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}This week{% endblock %}
+{% block content %}
+<h1>This week</h1>
+<p class="sub">The weekly overview: what changed per generation and layer, the AI narrative, bundles and decision progress.
+  The same block heads the digest and the tool owner's email.
+  {% if runs|length > 1 %}Other runs: {% for r in runs %}{% if r != run_id %}<a href="{{ url_for('overview_page', run_id=r) }}">#{{ r }}</a> {% endif %}{% endfor %}{% endif %}</p>
+<div class="card">
+{% if ov and ov.headline.crs %}{{ section|safe }}
+{% elif ov %}<p class="empty">Run #{{ run_id }} changed no CRs.</p>
+{% else %}<p class="empty">No weekly run yet. Run one from the dashboard.</p>{% endif %}
+</div>
+<p class="muted">Search with “Run” = {{ run_id }} lists every CR of this run.
+  The narrative is rebuilt with <code>.venv\Scripts\python -m cr_watcher narrative --force</code>.</p>
+{% endblock %}

@@ -92,6 +92,11 @@ def search_crs(con: sqlite3.Connection, f: dict, page: int) -> tuple[list[dict],
             where.append("EXISTS (SELECT 1 FROM cr_tag t WHERE t.spec = cr.spec AND t.cr_no = cr.cr_no "
                          "AND t.rev = cr.rev AND t.kind = ? AND t.value = ?)")
             params += [kind, f[arg]]
+    # Phase 11: CRs with an event in a given run (the overview matrix links here)
+    if str(f.get("run") or "").isdigit():
+        where.append("EXISTS (SELECT 1 FROM cr_event e WHERE e.spec = cr.spec AND e.cr_no = cr.cr_no "
+                     "AND e.rev = cr.rev AND e.run_id = ?)")
+        params.append(int(f["run"]))
     # Phase 9 filters (owner as shown, incl. reassignments; pre-filtered and not restored)
     if f.get("owner"):
         where.append(f"EXISTS (SELECT 1 FROM cr_route rt WHERE rt.spec = cr.spec AND rt.cr_no = cr.cr_no "
