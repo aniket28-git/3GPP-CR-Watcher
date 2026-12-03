@@ -194,6 +194,46 @@ Both files are validated. An unknown module, a bad email, a duplicate rule or a 
 
 Done-check from the plan: on one week of live data, at least 85 % of CRs should reach the right lead without a manual reassignment. Count the reassigned ones on the CR pages, or with SQL: `SELECT COUNT(DISTINCT spec||cr_no) FROM cr_override WHERE field='owner'`.
 
+## Lead emails, decisions and My queue (Phase 10)
+
+**Emails run in preview mode: nothing is sent.** After every run the emails are written to `reports\outbox\run<N>\`:
+- `.html` to view in a browser, or on the UI's **Outbox** page;
+- `.eml` to open in Outlook.
+
+Real sending needs `mail.mode: smtp` plus a service mailbox and the company relay. That code path exists and is tested against a fake SMTP server, but it stays off.
+
+What is built after each run:
+
+| Email | To | Content |
+|---|---|---|
+| Weekly | each lead with new CRs or revisions this run | only their CRs: **High** first (AI summary and 4 decision links), then Medium and not yet rated (not-yet-rated ones also get decision links), then a count of Low and pre-filtered |
+| High impact | the owner, cc the leads to notify | one per High CR, the same day |
+| Reminder | each lead | CRs still undecided `reminder_days` (7) after they were first emailed; each CR revision is reminded **once** |
+| Owner | `mail.owner_email` | open items per team, plus what was sent |
+
+**Decisions.** There are four: Already implemented (code reference), Needs implementation (target SW release), Not applicable (reason), Monitor (revisit date). Each extra field is optional. A decision is recorded in one of three ways:
+* **On the CR page** (Decision card). "Recorded from: a lead's email reply" is for **reply mode** (`mail.decision_mode: reply`), where emails ask leads to reply with ALREADY, NEEDS, NA or MONITOR and you record the answer.
+* **From a decision link** in the email (`decision_mode: links`). The link carries a signed, single-use token, valid for 30 days. The secret is the `CRW_TOKEN_SECRET` environment variable, or else `data\.token_secret`, created once. The link opens a short confirm page with one button, so mail link-scanners that "click" every link cannot record a decision. Leads can only use links once the UI is hosted where they can reach it (`mail.base_url`, Phase 13). Until then use reply mode.
+* **In bulk from My queue.**
+
+A new revision of a decided CR **reopens** it: it is back in the queue with "Reopened: rev 1 was decided … by …".
+
+**My queue** (`/queue/<module>`) shows:
+- counts: to decide, pre-filtered, decided this week, and routing accuracy (the share of the rules' CRs nobody reassigned);
+- tabs and filter chips (High, Reopened, generation, feature);
+- the CR table sorted by impact, then approved-at-plenary, then newest;
+- bulk actions: Not applicable, Monitor, reassign, and **confirm all pre-filtered**;
+- **Export to Excel**.
+
+The CR page has the Decision card and a **Timeline** (seen, routed, reassigned, emailed, reminded, decided). The dashboard lists **open items per team**.
+
+Rebuild the emails of a run without fetching, e.g. after editing `owners.yaml`:
+
+```
+.venv\Scripts\python -m cr_watcher emails              # latest run
+.venv\Scripts\python -m cr_watcher emails --run-id 7
+```
+
 ## What each milestone looks like
 
 ### M1: `python -m cr_watcher fetch`
@@ -253,6 +293,7 @@ Digest: ...\reports\cr-digest-2026-12-02-run2.html
 | `python -m cr_watcher report [--run-id N]` | Re-render the digest of a past run (default: latest). |
 | `python -m cr_watcher ui [--demo] [--port N]` | Start the web UI (see above). |
 | `python -m cr_watcher retag` | Recompute generation, layer and feature tags for all stored CRs (no network). |
+| `python -m cr_watcher emails [--run-id N]` | Phase 10: build a run's lead emails again (preview files unless `mail.mode: smtp`). |
 | `python -m cr_watcher route [--limit N] [--no-ai]` | Phase 9: route stored CRs to module leads and pre-filter (default 200 newest with a cover sheet). |
 | `python -m cr_watcher summarize [--limit N] [--force]` | Phase 8: AI summary + impact per layer for stored CRs with a cover sheet (default 20, newest first). |
 | `python -m cr_watcher covers [--limit N] [--retry] [--reparse]` | Phase 7: read cover sheets of stored CRs that have none yet, newest first (default 50); `--reparse` re-reads stored ones from the cache. |
@@ -309,11 +350,15 @@ cr-watcher/
     enrich.py          # Phase 7: TDoc download (portal redirect), cover-sheet parsing
     summarize.py       # Phase 8: LLM clients, prompt, JSON check, cache, overrides
     routing.py         # Phase 9: owners.yaml / product.yaml, rules, pre-filter, AI owner suggestion
+    decisions.py       # Phase 10: the 4 decisions, signed single-use decision links, reopen logic
+    queue.py           # Phase 10: per-lead work list (shared by My queue, emails, overview)
+    notify.py          # Phase 10: weekly / High / reminder / owner emails; preview or SMTP
     web/               # Flask UI: app.py, jobs.py (background runs), queries.py, templates/, static/
     config.py          # (added) loads config.yaml
     fetch.py           # portal pages: retry, delay, proxy, cache, paging
     parse.py           # HTML grid -> CrRecord (columns found by header text)
-    store.py           # SQLite: cr, cr_event, run, cr_tag, cr_cover, cr_ai, cr_override, cr_route
+    store.py           # SQLite: cr, cr_event, run, cr_tag, cr_cover, cr_ai, cr_override, cr_route,
+                       #         cr_decision, cr_mail, cr_token_used
     diff.py            # new / revised / status_change
     report.py          # Jinja2 HTML digest
     templates/digest.html.j2
@@ -328,7 +373,7 @@ cr-watcher/
   data/                # cr.db, cache/, cr-watcher.log (created at runtime)
   reports/             # digests (created at runtime)
 ```
-`notify.py`, `narrative.py` and `discussions.py` arrive in Phases 10–12.
+`narrative.py` and `discussions.py` arrive in Phases 11–12.
 
 ### Database
 

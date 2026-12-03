@@ -37,6 +37,8 @@ from cr_watcher.summarize import OVERRIDABLE, OVERRIDE_CHOICES, UE_LAYERS, effec
 from cr_watcher.tags import GENERATIONS, LAYERS, TagRules
 from cr_watcher.web import queries as q
 from cr_watcher.web.jobs import Busy, JobManager
+from cr_watcher import decisions as dec
+from cr_watcher.queue import collect, impact_level, team_overview
 
 SPEC_RE = re.compile(r"^\d{2}\.\d{3}(-\d+)?$")
 VALID_CATS = ["A", "B", "C", "D", "E", "F"]
@@ -112,9 +114,12 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
             recent = q.recent_events(con, last_run["run_id"]) if last_run else []
         finally:
             con.close()
+        owners = routing_files()[0]
+        with Store(cfg.db_path) as st:            # Phase 10: open items per team
+            teams = team_overview(collect(st, owners), owners) if owners else []
         return render_template("dashboard.html", runs=runs, last_run=last_run, last_any=last_any,
                                total=total, overview=overview, recent=recent, sources=sources,
-                               job=state["jobs"].current, live=allow_live)
+                               job=state["jobs"].current, live=allow_live, teams=teams)
 
     # ---- run API -------------------------------------------------------------------------
     @app.post("/api/run")
@@ -198,6 +203,12 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
             ai = q.ai_for(con, spec, cr_no)              # Phase 8: {rev: AI view with overrides}
             owners, _, routing_error = routing_files()
             routes = q.route_for(con, spec, cr_no, owners)  # Phase 9: {rev: route view}
+            decided = con.execute("SELECT * FROM cr_decision WHERE spec=? AND cr_no=? ORDER BY id",
+                                  (spec, cr_no)).fetchall()
+            mails = [dict(m) for m in con.execute("SELECT * FROM cr_mail WHERE keys LIKE ? ORDER BY id",
+                                                  (f'%["{spec}", "{cr_no}", %',))]
+            overrides = con.execute("SELECT * FROM cr_override WHERE spec=? AND cr_no=? ORDER BY id",
+                                    (spec, cr_no)).fetchall()
             related, tags = [], {"generation": [], "layer": [], "feature": []}
             if revs:
                 rules = TagRules(state["cfg"].tag_rules)
@@ -213,6 +224,10 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
                                ai=ai, layers=UE_LAYERS, choices=OVERRIDE_CHOICES, rubric=state["cfg"].impact_rubric,
                                who=session.get("who", ""), routes=routes, owners=owners,
                                routing_error=routing_error,
+                               dstate=dec.state(revs[-1]["rev"], decided), decided=decided,
+                               decisions=dec.DECISIONS, detail_labels=dec.DETAIL_LABEL,
+                               level=impact_level(ai.get(revs[-1]["rev"])),
+                               timeline=timeline(revs, events, routes, overrides, mails, decided, owners),
                                portal_url=build_url(spec, state["cfg"].release_ids, 0))
 
     # ---- Phase 8: a lead corrects an AI value ----------------------------------------------------
@@ -244,6 +259,30 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         session["who"] = who            # pre-fills the name next time (signed cookie)
         flash(f"Saved: {field} {old or '–'} → {new} by {who}.", "ok")
         return back
+
+    def timeline(revs, events, routes, overrides, mails, decided, owners) -> list[tuple[str, str]]:
+        """(ISO time, text) for everything that happened to this CR, oldest first."""
+        lead = (lambda m: owners.lead(m)) if owners else (lambda m: m)
+        t = [(r["first_seen"], f"rev {r['rev']} first seen") for r in revs if r["first_seen"]]
+        words = {"new": "new CR", "revised": "new revision", "status_change": "status change"}
+        t += [(e["started_at"], f"run #{e['run_id']}: {words[e['event']]} (rev {e['rev']})"
+               + (f" – {e['field'].upper()} {e['old_status'] or '–'} → {e['new_status'] or '–'}" if e["event"] == "status_change" else ""))
+              for e in events]
+        t += [(r["updated_at"], f"routed to {lead(r['auto_owner'])} ({r['rule_id'] if r['source'] != 'lead' else 'rules'}), rev {rev}")
+              for rev, r in routes.items()]
+        for o in overrides:
+            if o["field"] == "owner":
+                t.append((o["at"], f"reassigned to {lead(o['new'])} by {o['who']}"))
+            elif o["field"] == "prefilter":
+                t.append((o["at"], f"{'restored' if o['new'] == 'restored' else 'pre-filtered again'} by {o['who']}"))
+            else:
+                t.append((o["at"], f"AI value corrected by {o['who']}: {o['field']} {o['old'] or '–'} → {o['new']}"))
+        kinds = {"weekly": "weekly email", "high": "High-impact email", "reminder": "reminder", "owner": "owner overview"}
+        t += [(m["created_at"], f"{kinds.get(m['kind'], m['kind'])} to {m['to_addr']}"
+               + (" (preview, not sent)" if m["mode"] != "smtp" else "")) for m in mails if m["kind"] != "owner"]
+        t += [(d["decided_at"], f"decided “{d['decision']}”{' (' + d['detail'] + ')' if d['detail'] else ''} by "
+               f"{d['decided_by']} via {d['channel']} (rev {d['rev']})") for d in decided]
+        return sorted(t, key=lambda x: x[0] or "")
 
     # ---- Phase 9: reassign / confirm / restore ----------------------------------------------------
     @app.post("/cr/<spec>/<cr_no>/<rev>/route")
@@ -397,6 +436,10 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
     def forbidden(_):
         return render_template("message.html", title="Not allowed",
                                text="The request was refused (missing or wrong security token). Reload the page and try again."), 403
+
+    # Phase 10 pages (decisions, decision links, My queue, export, outbox)
+    from cr_watcher.web import leads
+    leads.register(app, state, db, routing_files)
 
     return app
 

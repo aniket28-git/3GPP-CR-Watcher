@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Outbox{% endblock %}
+{% block content %}
+<h1>Outbox</h1>
+<p class="sub">{% if mode == "smtp" %}Emails are sent through SMTP; the log below lists them.{% else %}<strong>Preview mode:</strong> nothing is sent. Each email is written to <code>{{ root }}</code> as .html (shown here) and .eml (opens in Outlook).{% endif %}</p>
+{% for r in runs %}
+<div class="card"><h2>{{ r.name }}</h2>
+  {% for f in r.files %}<div><a href="{{ url_for('outbox_file', run=r.name, name=f) }}" target="_blank">{{ f }}</a></div>{% else %}<p class="empty">No files.</p>{% endfor %}
+</div>
+{% else %}<div class="card"><p class="empty">No emails yet. They are written after each run (or with <code>python -m cr_watcher emails</code>).</p></div>{% endfor %}
+{% if log %}
+<div class="card"><h2>Mail log</h2><table>
+  <tr><th>When</th><th>Run</th><th>Kind</th><th>To</th><th>Subject</th><th>Mode</th></tr>
+  {% for m in log %}<tr><td class="nowrap muted">{{ m.created_at|when }}</td><td>{{ m.run_id or "–" }}</td><td>{{ m.kind }}</td><td>{{ m.to_addr }}{% if m.cc %}<div class="muted">cc {{ m.cc }}</div>{% endif %}</td><td>{{ m.subject }}</td><td>{{ m.mode }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

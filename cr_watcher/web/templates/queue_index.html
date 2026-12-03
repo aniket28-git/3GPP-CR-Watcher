@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}My queue{% endblock %}
+{% block content %}
+<h1>My queue</h1>
+<p class="sub">Choose your module. Bookmark your queue: the weekly email links to it too.</p>
+<div class="card"><table>
+  <tr><th>Module</th><th>Lead</th><th class="num">To decide</th><th class="num">High</th><th class="num">Reopened</th><th class="num">Pre-filtered</th><th class="num">Decided (7 days)</th></tr>
+  {% for k, m in owners.modules.items() %}{% set o = overview.get(k) %}
+  <tr><td><a href="{{ url_for('queue', module=k) }}"><strong>{{ k }}</strong></a></td><td>{{ m.lead }}</td>
+      <td class="num">{{ o.to_decide if o else 0 }}</td><td class="num" style="color:var(--bad)">{{ o.high if o else 0 }}</td>
+      <td class="num">{{ o.reopened if o else 0 }}</td><td class="num">{{ o.prefiltered if o else 0 }}</td><td class="num">{{ o.decided_week if o else 0 }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

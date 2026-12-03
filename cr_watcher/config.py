@@ -46,6 +46,23 @@ class Config:
     # Phase 9: routing files (relative paths are next to config.yaml)
     owners_file: Path = Path("owners.yaml")
     product_file: Path = Path("product.yaml")
+    # Phase 10: lead emails (mode preview|smtp, SMTP settings, links or reply mode, reminders)
+    mail: dict = field(default_factory=dict)
+
+    def mail_opt(self, key: str, default=None):
+        """One mail: setting with its default (keeps the defaults in one place)."""
+        defaults = {"mode": "preview", "host": "", "port": 587, "starttls": True, "username_env": "",
+                    "password_env": "", "from": "CR Watcher <cr-watcher@example.com>",
+                    "base_url": "http://127.0.0.1:8765", "decision_mode": "links",
+                    "token_secret_env": "CRW_TOKEN_SECRET", "token_days": 30, "reminder_days": 7,
+                    "owner_email": "", "outbox_dir": "reports/outbox"}
+        v = self.mail.get(key)
+        return v if v not in (None, "") else defaults.get(key, default)
+
+    @property
+    def outbox_dir(self) -> Path:
+        p = Path(self.mail_opt("outbox_dir"))
+        return p if p.is_absolute() else (self.output_dir.parent / p if self.output_dir else p)
 
     @property
     def release_ids(self) -> list[int]:
@@ -94,4 +111,5 @@ def load_config(path: str | Path | None = None) -> Config:
         impact_rubric=dict(raw.get("impact_rubric") or {}),
         owners_file=rel(raw.get("owners_file"), "owners.yaml"),
         product_file=rel(raw.get("product_file"), "product.yaml"),
+        mail=dict(raw.get("mail") or {}),
     )

@@ -21,6 +21,7 @@ import requests
 from cr_watcher.config import Config
 from cr_watcher.diff import Event, diff_spec
 from cr_watcher.enrich import EnrichStats, TDocDownloader, enrich
+from cr_watcher.notify import NotifyStats, notify_run
 from cr_watcher.routing import RouteStats, route_all
 from cr_watcher.summarize import AiStats, LlmClient, make_client, summarize
 from cr_watcher.fetch import Fetcher, FetchResult
@@ -53,6 +54,7 @@ class RunResult:
     covers: Optional[EnrichStats] = None                # Phase 7 cover-sheet step
     ai: Optional[AiStats] = None                        # Phase 8 AI step
     routing: Optional[RouteStats] = None                # Phase 9 routing step
+    mail: Optional[NotifyStats] = None                  # Phase 10 email step
     digest: Optional[Path] = None
 
 
@@ -131,7 +133,7 @@ def event_keys(events: list[Event]) -> list[tuple[str, str, str]]:
 
 def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progress = _noop,
                digest: bool = True, downloader: Optional[TDocDownloader] = None,
-               llm: Optional[LlmClient] = None) -> RunResult:
+               llm: Optional[LlmClient] = None, smtp_factory=None) -> RunResult:
     rules = TagRules(cfg.tag_rules)
     with Store(cfg.db_path) as st:
         result = RunResult(run_id=st.start_run("run"), kind="run")
@@ -186,6 +188,12 @@ def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progre
             client = llm if llm is not None else make_client(cfg)[0]
             result.routing = route_all(st, cfg, route_keys, client)
             log.info("%s", result.routing.summary_line)
+
+        # Phase 10: lead emails, High alerts, reminders, owner overview (preview files by default)
+        if cfg.mail_opt("enabled", True) is not False:
+            progress("Writing emails ...", len(specs), len(specs))
+            result.mail = notify_run(st, cfg, result.run_id, keys, smtp_factory=smtp_factory)
+            log.info("%s", result.mail.summary_line)
 
         st.finish_run(result.run_id, result.specs_done, result.errors + result.incomplete)
         if digest:
@@ -279,3 +287,12 @@ def route_stored(cfg: Config, llm: Optional[LlmClient] = None, limit: int = 200,
             (limit,)).fetchall()]
         keys = list(dict.fromkeys(keys + list(st.routes_by_key().keys())))
         return route_all(st, cfg, keys, client)
+
+
+def emails_for_run(cfg: Config, run_id: Optional[int] = None, smtp_factory=None) -> NotifyStats:
+    """Build the emails of a past run again (default: the latest run) - e.g. after editing owners.yaml."""
+    with Store(cfg.db_path) as st:
+        run_id = run_id or st.latest_run_id("run")
+        keys = [] if run_id is None else list(dict.fromkeys(
+            (r["spec"], r["cr_no"], r["rev"]) for r in st.events_for_run(run_id) if r["event"] in ("new", "revised")))
+        return notify_run(st, cfg, run_id, keys, smtp_factory=smtp_factory)

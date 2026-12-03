@@ -90,3 +90,25 @@ impact_rubric:
   Medium: Clarification that can change UE behaviour in corner cases; optional feature the product may support
   Low: Wording clarification with no behaviour change; network-side only
   None: That layer is not touched
+
+# --- Phase 10: lead emails, decisions, reminders ---------------------------------
+# PREVIEW MODE: nothing is sent. After each run the emails are written to
+# reports/outbox/run<N>/ (.html to view, .eml to open in Outlook); the web UI's
+# Outbox page shows them. Switch to smtp only when a service mailbox and the company
+# relay are agreed. SMTP login comes from environment variables, never from this file.
+mail:
+  mode: preview                # preview | smtp
+  host: ""                     # smtp: e.g. smtp.company.com
+  port: 587
+  starttls: true
+  username_env: ""             # name of the env variable holding the SMTP user (empty = no login)
+  password_env: ""
+  from: "CR Watcher <cr-watcher@example.com>"
+  owner_email: ""              # the tool owner: gets "open items per team" after each run
+  # Where leads click: decision links and "Open card" point here. 127.0.0.1 only works on
+  # this PC; leads need a hosted UI (Phase 13) - until then use decision_mode: reply.
+  base_url: http://127.0.0.1:8765
+  decision_mode: links         # links (signed one-click links) | reply (leads reply ALREADY/NEEDS/NA/MONITOR)
+  token_secret_env: CRW_TOKEN_SECRET   # HMAC secret for links; if unset, data/.token_secret is created
+  token_days: 30
+  reminder_days: 7             # one reminder for CRs still undecided after this many days
