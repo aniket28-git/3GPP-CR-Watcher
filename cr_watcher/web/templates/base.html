@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}CR Watcher{% endblock %} – 3GPP CR Watcher</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('dashboard') }}">3GPP CR <span>Watcher</span></a>
+  {% set ep = request.endpoint %}
+  <nav>
+    <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep == 'dashboard' }}">Dashboard</a>
+    <a href="{{ url_for('digests') }}" class="{{ 'active' if ep in ('digests', 'digest') }}">Digests</a>
+    <a href="{{ url_for('crs') }}" class="{{ 'active' if ep in ('crs', 'cr_detail') }}">Search CRs</a>
+    <a href="{{ url_for('settings') }}" class="{{ 'active' if ep == 'settings' }}">Settings</a>
+  </nav>
+  {% if demo_mode %}<span class="badge-demo" title="Uses saved pages and demo\out\cr.db">DEMO MODE</span>{% endif %}
+</header>
+<main>
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<footer>cr-watcher {{ version }} · Rel-{{ cfg.min_release }}–{{ cfg.max_release }} · {{ cfg.specs|length }} specs · data from portal.3gpp.org</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

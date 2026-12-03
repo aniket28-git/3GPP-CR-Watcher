@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3GPP CR digest – {{ run_date }}</title>
+<style>
+  body { font: 14px/1.45 "Segoe UI", Arial, sans-serif; color: #1f2328; margin: 24px; max-width: 1400px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 28px 0 6px; border-bottom: 2px solid #d0d7de; padding-bottom: 4px; }
+  h2 small { font-weight: normal; color: #59636e; font-size: 13px; }
+  .meta { color: #59636e; margin-bottom: 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #d0d7de; padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { background: #f6f8fa; font-weight: 600; white-space: nowrap; }
+  .num { text-align: right; }
+  .summary { width: auto; margin-bottom: 8px; }
+  .summary td, .summary th { padding: 4px 12px; }
+  tr.status_change td { background: #fff8c5; }
+  .ev { font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: 10px; white-space: nowrap; }
+  .ev.new { background: #dafbe1; color: #116329; }
+  .ev.revised { background: #ddf4ff; color: #0550ae; }
+  .ev.status_change { background: #fff1a8; color: #7d4e00; }
+  .st { padding: 0 5px; border-radius: 4px; white-space: nowrap; }
+  .st.ok { background: #dafbe1; } .st.dead { background: #eaeef2; color: #59636e; text-decoration: line-through; }
+  .st.hold { background: #fff1e5; } .st.neutral { background: #f6f8fa; }
+  .cat { font-weight: 700; } .cat.first { color: #cf222e; }
+  .muted { color: #59636e; font-size: 12px; }
+  .none { color: #59636e; font-style: italic; }
+  .errors { background: #ffebe9; border: 1px solid #ff8182; padding: 8px 12px; margin: 12px 0; }
+  a { color: #0969da; text-decoration: none; } a:hover { text-decoration: underline; }
+  footer { margin-top: 32px; color: #59636e; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>3GPP CR digest – {{ run_date }}</h1>
+<div class="meta">
+  Run #{{ run.run_id }} · {{ releases }} ·
+  {% if since %}changes since {{ since }}{% else %}first run{% endif %} ·
+  categories {{ categories_first|join(", ") }} listed first
+</div>
+
+{% if errors %}
+<div class="errors"><strong>Problems in this run – changes for these specs may be missing from this digest:</strong>
+  <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<table class="summary">
+  <tr><th>Spec</th><th>New CRs</th><th>New revisions</th><th>Status changes</th></tr>
+  {% for s in sections %}
+  <tr><td><a href="#spec-{{ s.spec }}">{{ s.spec }}</a></td>
+      <td class="num">{{ s.counts.new }}</td><td class="num">{{ s.counts.revised }}</td><td class="num">{{ s.counts.status_change }}</td></tr>
+  {% endfor %}
+  <tr><th>Total</th><th class="num">{{ totals.new }}</th><th class="num">{{ totals.revised }}</th><th class="num">{{ totals.status_change }}</th></tr>
+</table>
+
+{% for s in sections %}
+<h2 id="spec-{{ s.spec }}">TS {{ s.spec }}
+  <small>· {{ s.rows|length }} change{{ "" if s.rows|length == 1 else "s" }} · <a href="{{ s.portal_url }}">all CRs on the portal</a></small></h2>
+{% if s.rows %}
+<table>
+  <tr><th>Change</th><th>CR</th><th>Rev</th><th>Cat</th><th>Release</th><th>Title</th>
+      <th>WG TDoc · status · meeting</th><th>TSG TDoc · status · meeting</th><th>Source</th><th>Work item</th></tr>
+  {% for r in s.rows %}
+  <tr class="{{ r.event }}">
+    <td>
+      <span class="ev {{ r.event }}">{{ {"new": "new CR", "revised": "new rev", "status_change": "status"}[r.event] }}</span>
+      {% if r.event == "status_change" %}
+      <div class="muted">{{ r.field|upper }}: {{ r.old_status or "–" }} → <span class="st {{ r.new_class }}">{{ r.new_status or "–" }}</span></div>
+      {% endif %}
+    </td>
+    <td>{% if r.cr_link %}<a href="{{ r.cr_link }}">{{ r.cr_label }}</a>{% else %}{{ r.cr_label }}{% endif %}</td>
+    <td>{{ r.rev }}</td>
+    <td class="cat{% if r.cat_first %} first{% endif %}">{{ r.category }}</td>
+    <td>{{ r.release }}</td>
+    <td>{{ r.title }}{% if r.remarks %}<div class="muted">{{ r.remarks }}</div>{% endif %}</td>
+    <td>{% if r.wg_link %}<a href="{{ r.wg_link }}">{{ r.wg_doc }}</a> <a class="muted" href="{{ r.wg_dl }}">[zip]</a>{% endif %}
+        {% if r.wg_status %}<br><span class="st {{ r.wg_class }}">{{ r.wg_status }}</span>{% endif %}
+        <span class="muted">{{ r.wg_meeting }}</span></td>
+    <td>{% if r.tsg_link %}<a href="{{ r.tsg_link }}">{{ r.tsg_doc }}</a> <a class="muted" href="{{ r.tsg_dl }}">[zip]</a>{% else %}<span class="muted">–</span>{% endif %}
+        {% if r.tsg_status %}<br><span class="st {{ r.tsg_class }}">{{ r.tsg_status }}</span>{% endif %}
+        <span class="muted">{{ r.tsg_meeting }}</span>
+        {% if r.to_ver %}<div class="muted">→ v{{ r.to_ver }}</div>{% endif %}</td>
+    <td>{{ r.wg_source }}</td>
+    <td class="muted">{{ r.wi }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="none">No changes this week.</p>
+{% endif %}
+{% endfor %}
+
+<footer>Generated by cr-watcher {{ version }} from the 3GPP portal CR list. Facts in this table come straight from portal.3gpp.org.</footer>
+</body>
+</html>

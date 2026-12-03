@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}TS {{ spec }} CR {{ cr_no }}{% endblock %}
+{% block content %}
+{% set latest = revs[-1] %}
+<p class="muted" style="margin:0 0 4px"><a href="{{ url_for('crs', spec=spec) }}">← CRs on TS {{ spec }}</a></p>
+<h1>TS {{ spec }} · CR {{ "(no number yet)" if cr_no.startswith("TBD:") else cr_no }}</h1>
+<p class="sub">{{ latest.title }} · <span class="cat {{ 'first' if latest.category in cfg.categories_first }}">Cat {{ latest.category }}</span>
+  · {{ latest.release }} · against v{{ latest.from_ver }}
+  {% if latest.portal_cr_id %} · <a href="{{ cr_details.format(latest.portal_cr_id) }}" target="_blank">CR details on the portal</a>{% endif %}</p>
+
+<div class="card">
+  <h2>Revisions</h2>
+  <table>
+    <tr><th>Rev</th><th>WG TDoc</th><th>WG status</th><th>WG meeting</th><th>Source</th><th>TSG TDoc</th><th>TSG status</th><th>TSG meeting</th><th>New version</th><th>First seen</th></tr>
+    {% for r in revs %}
+    <tr>
+      <td><strong>{{ r.rev }}</strong></td>
+      <td class="nowrap"><a href="{{ tdoc_view.format(r.wg_doc) }}" target="_blank">{{ r.wg_doc }}</a> <a class="muted" href="{{ tdoc_dl.format(r.wg_doc) }}">[zip]</a></td>
+      <td>{% if r.wg_status %}<span class="st {{ status_class(r.wg_status) }}">{{ r.wg_status }}</span>{% endif %}</td>
+      <td class="nowrap">{{ r.wg_meeting }}</td>
+      <td>{{ r.wg_source }}</td>
+      <td class="nowrap">{% if r.tsg_doc %}<a href="{{ tdoc_view.format(r.tsg_doc) }}" target="_blank">{{ r.tsg_doc }}</a> <a class="muted" href="{{ tdoc_dl.format(r.tsg_doc) }}">[zip]</a>{% else %}<span class="muted">–</span>{% endif %}</td>
+      <td>{% if r.tsg_status %}<span class="st {{ status_class(r.tsg_status) }}">{{ r.tsg_status }}</span>{% endif %}</td>
+      <td class="nowrap">{{ r.tsg_meeting }}</td>
+      <td>{{ r.to_ver or "–" }}</td>
+      <td class="nowrap muted">{{ r.first_seen|when }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted" style="margin:10px 0 0">Work item: {{ latest.wi or "–" }}{% if latest.remarks %} · Remarks: {{ latest.remarks }}{% endif %}</p>
+</div>
+
+<div class="card">
+  <h2>Change history</h2>
+  {% if events %}
+  <table>
+    <tr><th>When</th><th>Run</th><th>Rev</th><th>Change</th><th>Detail</th></tr>
+    {% for e in events %}
+    <tr>
+      <td class="nowrap">{{ e.started_at|when }}</td>
+      <td><a href="{{ url_for('digest', run_id=e.run_id) }}">#{{ e.run_id }}</a></td>
+      <td>{{ e.rev }}</td>
+      <td><span class="ev {{ e.event }}">{{ {"new": "new CR", "revised": "new rev", "status_change": "status"}[e.event] }}</span></td>
+      <td>{% if e.event == "status_change" %}{{ e.field|upper }}: {{ e.old_status or "–" }} → <span class="st {{ status_class(e.new_status) }}">{{ e.new_status or "–" }}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="empty">No changes recorded since the baseline.</p>
+  {% endif %}
+</div>
+{% endblock %}

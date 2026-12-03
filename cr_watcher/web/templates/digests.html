@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Digests{% endblock %}
+{% block content %}
+<h1>Digests</h1>
+<p class="sub">Every run, newest first. Weekly runs have a digest; baselines only store the state.</p>
+<div class="card">
+  {% if runs %}
+  <table>
+    <tr><th>Run</th><th>Type</th><th>Started</th><th class="num">Specs</th><th class="num">New</th>
+        <th class="num">New rev</th><th class="num">Status</th><th>Result</th><th></th></tr>
+    {% for r in runs %}
+    <tr>
+      <td><strong>#{{ r.run_id }}</strong></td>
+      <td>{{ "Weekly run" if r.kind == "run" else "Baseline" }}</td>
+      <td class="nowrap">{{ r.started_at|when }}</td>
+      <td class="num">{{ (r.specs_fetched or "").split(",")|select|list|length }}</td>
+      {% if r.kind == "run" %}
+      <td class="num {{ 'zero' if not r.n_new }}">{{ r.n_new or 0 }}</td>
+      <td class="num {{ 'zero' if not r.n_revised }}">{{ r.n_revised or 0 }}</td>
+      <td class="num {{ 'zero' if not r.n_status }}">{{ r.n_status or 0 }}</td>
+      {% else %}<td class="num zero">–</td><td class="num zero">–</td><td class="num zero">–</td>{% endif %}
+      <td>{% if not r.finished_at %}<span class="st hold">running / interrupted</span>
+          {% elif r.errors %}<span class="st dead" style="text-decoration:none" title="{{ r.errors }}">{{ r.errors.count("\n") + 1 }} spec(s) failed</span>
+          {% else %}<span class="st ok">OK</span>{% endif %}</td>
+      <td class="nowrap">{% if r.kind == "run" and r.finished_at %}
+          <a class="btn small" href="{{ url_for('digest', run_id=r.run_id) }}">Open digest</a>
+          <a class="btn small" href="{{ url_for('digest', run_id=r.run_id, download=1) }}" title="Save the HTML file">Download</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="empty">No runs yet. Start with <a href="{{ url_for('dashboard') }}">Create baseline</a> on the dashboard.</p>
+  {% endif %}
+</div>
+{% endblock %}

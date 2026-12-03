@@ -1,0 +1,38 @@
+# ---------------------------------------------------------------------------
+# 3GPP CR watcher - configuration (v1)
+# Every path below is relative to THIS file's folder, so the tool works no
+# matter which directory it is started from (handy for Task Scheduler).
+# ---------------------------------------------------------------------------
+
+# Specs to watch (defaults from the plan: NAS, RRC incl. NTN, L2, stage 2)
+# NAS: 24.501 (5GS), 24.301 (EPS)
+# RRC: 38.331 (NR), 36.331 (LTE)     Stage 2: 38.300 (NR), 36.300 (LTE)
+# L2 NR: 38.321 MAC, 38.322 RLC, 38.323 PDCP     L2 LTE: 36.321 MAC, 36.322 RLC, 36.323 PDCP
+# PHY NR: 38.211 channels/modulation, 38.212 coding, 38.213 control, 38.214 data, 38.215 measurements
+# PHY LTE: 36.211 channels/modulation, 36.212 coding, 36.213 procedures, 36.214 measurements
+specs: ["24.501", "24.301",
+        "38.331", "36.331", "38.300", "36.300",
+        "38.321", "38.322", "38.323", "36.321", "36.322", "36.323",
+        "38.211", "38.212", "38.213", "38.214", "38.215",
+        "36.211", "36.212", "36.213", "36.214"]
+
+# Releases: Rel-18 and later. max_release only needs bumping when Rel-22 opens.
+min_release: 18
+max_release: 21
+
+# Categories shown first in each spec section of the digest (others follow)
+categories_first: [F, B, C]
+
+# Corporate proxy, e.g. http://proxy.company:8080  (null = direct / use the
+# HTTPS_PROXY environment variable if it is set)
+proxy: null
+
+output_dir: reports/
+request_delay_s: 2     # be polite to 3gpp.org: pause between page downloads
+
+# --- added during the M1 build (not in the original plan) ------------------
+db_path: data/cr.db
+cache_dir: data/cache
+cache_ttl_hours: 12    # re-running on the same day re-uses downloaded pages
+timeout_s: 90          # each portal page is ~1 MB, give it time
+max_pages_per_spec: 80 # safety stop; 24.501 Rel-18+ is ~27 pages today

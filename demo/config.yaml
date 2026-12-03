@@ -1,0 +1,10 @@
+# Config for demo.bat: same specs as ../config.yaml, but everything is written
+# to demo/out/ so the offline demo never touches your real data/cr.db.
+specs: ["24.501", "24.301", "38.331", "36.331", "38.321", "38.322", "38.323", "38.300", "36.300"]
+min_release: 18
+max_release: 21
+categories_first: [F, B, C]
+output_dir: out/reports/
+db_path: out/cr.db
+cache_dir: out/cache
+request_delay_s: 0

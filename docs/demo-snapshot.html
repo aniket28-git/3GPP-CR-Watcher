@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3GPP CR Watcher – demo snapshot</title>
+<style>
+ body { font: 15px/1.55 "Segoe UI", Arial, sans-serif; color: #1f2328; margin: 0; background: #fff; }
+ main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 64px; }
+ h1 { font-size: 28px; margin: 0 0 6px; }
+ h2 { font-size: 20px; margin: 44px 0 8px; padding-top: 12px; border-top: 1px solid #d0d7de; }
+ h2 .n { display: inline-block; width: 30px; height: 30px; line-height: 30px; text-align: center; border-radius: 50%;
+          background: #0969da; color: #fff; font-size: 15px; margin-right: 8px; }
+ .lead { color: #59636e; font-size: 16px; margin: 0 0 16px; }
+ nav { background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 8px; padding: 10px 16px; margin: 20px 0; }
+ nav a { margin-right: 14px; color: #0969da; text-decoration: none; white-space: nowrap; }
+ pre.term { background: #0d1117; color: #e6edf3; padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+             font: 12.5px/1.5 Consolas, "Cascadia Mono", monospace; }
+ pre.term .prompt { color: #7ee787; } pre.term .dim { color: #8b949e; } pre.term .hi { color: #ffd866; } pre.term .err { color: #ff7b72; }
+ table { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 8px 0; }
+ th, td { border: 1px solid #d0d7de; padding: 5px 8px; text-align: left; vertical-align: top; }
+ th { background: #f6f8fa; }
+ code { font-family: Consolas, monospace; font-size: 0.92em; background: #f6f8fa; padding: 1px 4px; border-radius: 4px; }
+ .note { background: #ddf4ff; border-left: 4px solid #0969da; padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+ .ok { color: #1a7f37; font-weight: 600; }
+ details { margin: 8px 0; } summary { cursor: pointer; color: #0969da; }
+ .tests { columns: 2; font: 12px/1.6 Consolas, monospace; color: #1a7f37; }
+ iframe { width: 100%; height: 900px; border: 1px solid #d0d7de; border-radius: 8px; }
+ svg { width: 100%; height: auto; max-width: 760px; }
+ footer { margin-top: 48px; color: #59636e; font-size: 13px; }
+</style></head>
+<body><main>
+<h1>3GPP CR Watcher – demo snapshot</h1>
+<p class="lead">The whole v1 flow, from install check to weekly digest, captured from a real run on 02 Dec 2026.</p>
+<div class="note">This is the <strong>offline demo</strong> (<code>demo.bat</code>). It uses saved 3GPP portal pages for the nine watchlist specs as “week 1”,
+and a “week 2” copy of the same pages with five known edits. Every output below is the program's actual console output; nothing is mocked up.</div>
+
+<nav><a href="#how">How it works</a><a href="#s1">1 · Tests</a><a href="#s2">2 · Fetch</a><a href="#s3">3 · Baseline</a>
+<a href="#s4">4 · Week 2 changes</a><a href="#s5">5 · Weekly run</a><a href="#s6">6 · Database</a><a href="#s7">7 · Digest</a></nav>
+
+<h2 id="how">How it works</h2>
+<p>One weekly run passes through four steps. Only Fetch touches the network.</p>
+
+<svg viewBox="0 0 760 290" role="img" aria-label="One weekly run turns the portal CR list into a digest" font-size="13" font-family="Segoe UI, Arial, sans-serif">
+ <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8c959f"/></marker></defs>
+ <rect x="24" y="16" width="712" height="32" rx="8" fill="#f6f8fa" stroke="#8c959f"/>
+ <text x="380" y="36" text-anchor="middle" font-size="12" fill="#1f2328">Task Scheduler starts run_weekly.bat every Monday at 09:00</text>
+ <g fill="none" stroke="#8c959f" stroke-width="1.25">
+  <path d="M104 48V72" marker-end="url(#a)"/><path d="M184 112H208" marker-end="url(#a)"/><path d="M368 112H392" marker-end="url(#a)"/><path d="M552 112H576" marker-end="url(#a)"/>
+  <path d="M104 200V156" marker-end="url(#a)"/><path d="M472 156V200" marker-start="url(#a)" marker-end="url(#a)"/><path d="M656 156V200" marker-end="url(#a)"/>
+ </g>
+ <g fill="none" stroke="#8c959f" stroke-width="1.25"><rect x="24" y="72" width="160" height="84" rx="8"/><rect x="208" y="72" width="160" height="84" rx="8"/><rect x="392" y="72" width="160" height="84" rx="8"/></g>
+ <rect x="576" y="72" width="160" height="84" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+ <g text-anchor="middle"><text x="104" y="96" font-weight="600" fill="#1f2328">1 · Fetch</text><text x="104" y="116" font-size="11.5" fill="#59636e">Downloads every page</text><text x="104" y="132" font-size="11.5" fill="#59636e">of each spec, cached</text>
+ <text x="288" y="96" font-weight="600" fill="#1f2328">2 · Parse</text><text x="288" y="116" font-size="11.5" fill="#59636e">Reads the CR table</text><text x="288" y="132" font-size="11.5" fill="#59636e">into one row per rev</text>
+ <text x="472" y="96" font-weight="600" fill="#1f2328">3 · Diff and store</text><text x="472" y="116" font-size="11.5" fill="#59636e">Compares with last</text><text x="472" y="132" font-size="11.5" fill="#59636e">run, logs changes</text>
+ <text x="656" y="96" font-weight="600" fill="#1f2328">4 · Report</text><text x="656" y="116" font-size="11.5" fill="#59636e">Writes the HTML digest,</text><text x="656" y="132" font-size="11.5" fill="#59636e">one section per spec</text></g>
+ <g fill="#f6f8fa" stroke="#8c959f"><rect x="24" y="200" width="160" height="56" rx="8"/><rect x="392" y="200" width="160" height="56" rx="8"/><rect x="576" y="200" width="160" height="56" rx="8"/></g>
+ <g text-anchor="middle"><text x="104" y="224" font-weight="600" fill="#1f2328">3GPP portal</text><text x="104" y="242" font-size="11.5" fill="#59636e">CR list, Rel-18 and later</text>
+ <text x="472" y="224" font-weight="600" fill="#1f2328">data\cr.db</text><text x="472" y="242" font-size="11.5" fill="#59636e">CRs, events, runs</text>
+ <text x="656" y="224" font-weight="600" fill="#1f2328">latest.html</text><text x="656" y="242" font-size="11.5" fill="#59636e">in the reports folder</text></g>
+</svg>
+
+<h2 id="s1"><span class="n">1</span>Check the install</h2>
+<p>After <code>setup.bat</code>, the test suite runs against the saved pages without network access. Result: <span class="ok">42 passed in 1.60s</span>.</p>
+<pre class="term"><span class="prompt">C:\tools\cr-watcher&gt;</span> run_tests.bat
+..........................................                               [100%]
+42 passed in 1.60s</pre>
+<details><summary>Show all 42 tests</summary><div class="tests">tests/test_diff.py::test_week2_38331_events<br>tests/test_diff.py::test_week2_24501_events<br>tests/test_diff.py::test_unchanged_specs_give_no_events<br>tests/test_diff.py::test_same_snapshot_twice_gives_no_events<br>tests/test_diff.py::test_brand_new_cr_with_two_revisions<br>tests/test_diff.py::test_placeholder_gets_number_without_new_event<br>tests/test_diff.py::test_both_statuses_change<br>tests/test_diff.py::test_title_change_alone_is_not_an_event<br>tests/test_fetch.py::test_build_url_uses_portal_release_ids<br>tests/test_fetch.py::test_fetch_follows_pages_and_caches<br>tests/test_fetch.py::test_duplicate_rows_across_pages_are_dropped<br>tests/test_fetch.py::test_offline_mode_reads_fixture_folder<br>tests/test_fetch.py::test_proxy_from_config<br>tests/test_parse.py::test_every_fixture_parses[24.501]<br>tests/test_parse.py::test_every_fixture_parses[24.301]<br>tests/test_parse.py::test_every_fixture_parses[38.331]<br>tests/test_parse.py::test_every_fixture_parses[36.331]<br>tests/test_parse.py::test_every_fixture_parses[38.321]<br>tests/test_parse.py::test_every_fixture_parses[38.322]<br>tests/test_parse.py::test_every_fixture_parses[38.323]<br>tests/test_parse.py::test_every_fixture_parses[38.300]<br>tests/test_parse.py::test_every_fixture_parses[36.300]<br>tests/test_parse.py::test_known_row_24501<br>tests/test_parse.py::test_approved_row_has_new_version_36300<br>tests/test_parse.py::test_work_items_come_from_title_attribute<br>tests/test_parse.py::test_leading_zeros_in_cr_number_are_kept<br>tests/test_parse.py::test_missing_cr_number_becomes_placeholder<br>tests/test_parse.py::test_renamed_column_fails_loudly<br>tests/test_parse.py::test_page_without_grid_fails_loudly<br>tests/test_parse.py::test_wrong_spec_on_page_fails<br>tests/test_report.py::test_digest_content<br>tests/test_report.py::test_title_is_html_escaped<br>tests/test_store.py::test_backfill_then_run<br>tests/test_store.py::test_first_run_without_backfill_is_a_baseline<br>tests/test_store.py::test_failed_spec_is_reported_not_fatal<br>tests/test_web.py::test_empty_dashboard_offers_baseline<br>tests/test_web.py::test_full_flow_baseline_run_digest_search<br>tests/test_web.py::test_settings_save_and_validation<br>tests/test_web.py::test_post_without_token_is_refused<br>tests/test_web.py::test_foreign_host_header_is_refused<br>tests/test_web.py::test_second_run_while_busy_is_rejected<br>tests/test_web.py::test_unknown_cr_is_404</div></details>
+
+<h2 id="s2"><span class="n">2</span>Fetch and parse (M1)</h2>
+<p><code>fetch</code> downloads every page of each spec and prints the CR count. It writes nothing to the database.
+Offline, only page 0 of each spec exists, trimmed to a few rows, which is why it shows <code>1/27</code>. A live run fetches every page (<code>27/27</code>).</p>
+<pre class="term"><span class="prompt">C:\tools\cr-watcher&gt;</span> python -m cr_watcher --offline tests\fixtures fetch
+<span class="dim">23:13:17 INFO    24.501: offline pages stop at p0 of 27</span>
+<span class="dim">23:13:17 INFO    24.501: 6 rows from 1/27 pages in 0 s</span>
+<span class="dim">23:13:17 INFO    24.301: offline pages stop at p0 of 10</span>
+<span class="dim">23:13:17 INFO    24.301: 5 rows from 1/10 pages in 0 s</span>
+<span class="dim">23:13:17 INFO    38.331: offline pages stop at p0 of 12</span>
+<span class="dim">23:13:17 INFO    38.331: 6 rows from 1/12 pages in 0 s</span>
+<span class="dim">23:13:17 INFO    36.331: offline pages stop at p0 of 2</span>
+<span class="dim">23:13:17 INFO    36.331: 5 rows from 1/2 pages in 0 s</span>
+<span class="dim">23:13:17 INFO    38.321: offline pages stop at p0 of 4</span>
+<span class="dim">23:13:17 INFO    38.321: 5 rows from 1/4 pages in 0 s</span>
+<span class="dim">23:13:17 INFO    38.322: 6 rows from 1/1 pages in 0 s</span>
+<span class="dim">23:13:17 INFO    38.323: 5 rows from 1/1 pages in 0 s</span>
+<span class="dim">23:13:17 INFO    38.300: offline pages stop at p0 of 4</span>
+<span class="dim">23:13:17 INFO    38.300: 6 rows from 1/4 pages in 0 s</span>
+<span class="dim">23:13:17 INFO    36.300: 6 rows from 1/1 pages in 0 s</span>
+
+Spec       Pages  CR rows   Portal  Newest CR
+------------------------------------------------------------------------------
+24.501      1/27        6     5271  CR 7297 rev 1 (Rel-20) General section for MO-SMS2ERC con
+24.301      1/10        5     1971  CR 4776 rev - (Rel-20) Adding the missing Iu mode in deri
+38.331      1/12        6     2261  CR 5950 rev 1 (Rel-18) Clarification on validity duration
+36.331       1/2        5      385  CR 5236 rev - (Rel-19) Correction on TS 36.331 for measur
+38.321       1/4        5      705  CR 2227 rev - (Rel-19) Correction on MAC spec for R17 BFD
+38.322       1/1        6       35  CR 0078 rev - (Rel-19) Correction to remaining-time-based
+38.323       1/1        5       45  CR 0153 rev - (Rel-19) PDCP SN Gap report trigger conditi
+38.300       1/4        6      719  CR 1216 rev 1 (Rel-19) Clarification on the serving cell 
+36.300       1/1        6      101  CR 1454 rev - (Rel-18) Correction of mapped cell for PWS 
+------------------------------------------------------------------------------
+Total                  50</pre>
+
+<h2 id="s3"><span class="n">3</span>Store the baseline (M2)</h2>
+<p><code>backfill</code> stores today's state without recording events, so the first digest is not flooded with history.</p>
+<pre class="term"><span class="prompt">C:\tools\cr-watcher&gt;</span> python -m cr_watcher --offline tests\fixtures backfill
+<span class="dim">23:13:17 INFO    24.501: offline pages stop at p0 of 27</span>
+<span class="dim">23:13:17 INFO    24.501: 6 rows from 1/27 pages in 0 s</span>
+<span class="dim">23:13:17 INFO    24.301: offline pages stop at p0 of 10</span>
+<span class="dim">23:13:17 INFO    24.301: 5 rows from 1/10 pages in 0 s</span>
+<span class="dim">23:13:17 INFO    38.331: offline pages stop at p0 of 12</span>
+<span class="dim">23:13:17 INFO    38.331: 6 rows from 1/12 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    36.331: offline pages stop at p0 of 2</span>
+<span class="dim">23:13:18 INFO    36.331: 5 rows from 1/2 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    38.321: offline pages stop at p0 of 4</span>
+<span class="dim">23:13:18 INFO    38.321: 5 rows from 1/4 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    38.322: 6 rows from 1/1 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    38.323: 5 rows from 1/1 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    38.300: offline pages stop at p0 of 4</span>
+<span class="dim">23:13:18 INFO    38.300: 6 rows from 1/4 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    36.300: 6 rows from 1/1 pages in 0 s</span>
+
+Baseline stored (run #1): 50 CR revisions for 9 specs in demo\out\cr.db</pre>
+
+<h2 id="s4"><span class="n">4</span>A week passes: what changed</h2>
+<p>The “week 2” pages differ from week 1 in these five places (made by <code>tools\make_week2_fixtures.py</code>):</p>
+<table><tr><th>Spec</th><th>CR</th><th>Rev</th><th>Change on the portal</th><th>Should be reported as</th></tr>
+<tr><td>38.331</td><td>5950</td><td>1</td><td>TSG status empty → approved, new version 18.12.0</td><td>status change (TSG)</td></tr>
+<tr><td>38.331</td><td>5947</td><td>4</td><td>New revision added; rev 3 flips to “revised” at WG</td><td>new revision</td></tr>
+<tr><td>38.331</td><td>5951</td><td>–</td><td>Brand-new CR, category B</td><td>new CR</td></tr>
+<tr><td>24.501</td><td>7296</td><td>1</td><td>WG status postponed → agreed</td><td>status change (WG)</td></tr>
+<tr><td>24.501</td><td>7282</td><td>–</td><td>Row removed from the page</td><td>nothing (by design)</td></tr></table>
+
+<h2 id="s5"><span class="n">5</span>The weekly run (M2 + M3)</h2>
+<p><code>run_weekly.bat</code> fetches, compares with the database, records the events and writes the digest.
+Exactly four events come out. The removed row and rev 3's “revised” flip are correctly left out.</p>
+<pre class="term"><span class="prompt">C:\tools\cr-watcher&gt;</span> run_weekly.bat --offline tests\fixtures\week2
+<span class="dim">23:13:18 INFO    24.501: offline pages stop at p0 of 27</span>
+<span class="dim">23:13:18 INFO    24.501: 5 rows from 1/27 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    24.501: 1 events</span>
+<span class="dim">23:13:18 INFO    24.301: offline pages stop at p0 of 10</span>
+<span class="dim">23:13:18 INFO    24.301: 5 rows from 1/10 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    24.301: 0 events</span>
+<span class="dim">23:13:18 INFO    38.331: offline pages stop at p0 of 12</span>
+<span class="dim">23:13:18 INFO    38.331: 8 rows from 1/12 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    38.331: 3 events</span>
+<span class="dim">23:13:18 INFO    36.331: offline pages stop at p0 of 2</span>
+<span class="dim">23:13:18 INFO    36.331: 5 rows from 1/2 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    36.331: 0 events</span>
+<span class="dim">23:13:18 INFO    38.321: offline pages stop at p0 of 4</span>
+<span class="dim">23:13:18 INFO    38.321: 5 rows from 1/4 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    38.321: 0 events</span>
+<span class="dim">23:13:18 INFO    38.322: 6 rows from 1/1 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    38.322: 0 events</span>
+<span class="dim">23:13:18 INFO    38.323: 5 rows from 1/1 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    38.323: 0 events</span>
+<span class="dim">23:13:18 INFO    38.300: offline pages stop at p0 of 4</span>
+<span class="dim">23:13:18 INFO    38.300: 6 rows from 1/4 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    38.300: 0 events</span>
+<span class="dim">23:13:18 INFO    36.300: 6 rows from 1/1 pages in 0 s</span>
+<span class="dim">23:13:18 INFO    36.300: 0 events</span>
+
+Run #2: 4 events
+<span class="hi">  24.501  CR 7296   rev 1  status_change   WG: postponed -&gt; agreed</span>
+<span class="hi">  38.331  CR 5947   rev 4  revised       </span>
+<span class="hi">  38.331  CR 5950   rev 1  status_change   TSG: - -&gt; approved</span>
+<span class="hi">  38.331  CR 5951   rev -  new           </span>
+
+Digest: demo\out\reports\cr-digest-2026-12-02-run2.html</pre>
+
+<h2 id="s6"><span class="n">6</span>What is in the database</h2>
+<p><code>demo\out\cr.db</code> now holds 52 CR revisions, 2 runs and 4 events.</p>
+<table><tr><th>Run</th><th>Kind</th><th>Scope</th></tr><tr><td>1</td><td>backfill</td><td>9 specs</td></tr>
+<tr><td>2</td><td>run</td><td>9 specs</td></tr></table>
+<table><tr><th>Run</th><th>Spec</th><th>CR</th><th>Rev</th><th>Event</th><th>Field</th><th>Old</th><th>New</th><th>Cat</th><th>Title</th></tr>
+<tr><td>2</td><td>24.501</td><td>7296</td><td>1</td><td><code>status_change</code></td><td>wg</td><td>postponed</td><td>agreed</td><td>F</td><td>AUTHENTICATION FAILURE when emergency service active</td></tr>
+<tr><td>2</td><td>38.331</td><td>5947</td><td>4</td><td><code>revised</code></td><td></td><td>–</td><td>–</td><td>F</td><td>Correction on missing RRC processing latency of RRCResume with applicability reporting</td></tr>
+<tr><td>2</td><td>38.331</td><td>5950</td><td>1</td><td><code>status_change</code></td><td>tsg</td><td>–</td><td>approved</td><td>A</td><td>Clarification on validity duration in NTN-Config</td></tr>
+<tr><td>2</td><td>38.331</td><td>5951</td><td>-</td><td><code>new</code></td><td></td><td>–</td><td>–</td><td>B</td><td>Introduction of NR NTN enhancements (week-2 test row)</td></tr></table>
+
+<h2 id="s7"><span class="n">7</span>The digest the team receives</h2>
+<p>This is <code>reports\latest.html</code> exactly as generated: summary per spec, F/B/C first, status changes in yellow, links to the CR and its TDocs.</p>
+<iframe title="Generated CR digest" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;title&gt;3GPP CR digest – 02 Dec 2026&lt;/title&gt;
+&lt;style&gt;
+  body { font: 14px/1.45 &quot;Segoe UI&quot;, Arial, sans-serif; color: #1f2328; margin: 24px; max-width: 1400px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 28px 0 6px; border-bottom: 2px solid #d0d7de; padding-bottom: 4px; }
+  h2 small { font-weight: normal; color: #59636e; font-size: 13px; }
+  .meta { color: #59636e; margin-bottom: 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #d0d7de; padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { background: #f6f8fa; font-weight: 600; white-space: nowrap; }
+  .num { text-align: right; }
+  .summary { width: auto; margin-bottom: 8px; }
+  .summary td, .summary th { padding: 4px 12px; }
+  tr.status_change td { background: #fff8c5; }
+  .ev { font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: 10px; white-space: nowrap; }
+  .ev.new { background: #dafbe1; color: #116329; }
+  .ev.revised { background: #ddf4ff; color: #0550ae; }
+  .ev.status_change { background: #fff1a8; color: #7d4e00; }
+  .st { padding: 0 5px; border-radius: 4px; white-space: nowrap; }
+  .st.ok { background: #dafbe1; } .st.dead { background: #eaeef2; color: #59636e; text-decoration: line-through; }
+  .st.hold { background: #fff1e5; } .st.neutral { background: #f6f8fa; }
+  .cat { font-weight: 700; } .cat.first { color: #cf222e; }
+  .muted { color: #59636e; font-size: 12px; }
+  .none { color: #59636e; font-style: italic; }
+  .errors { background: #ffebe9; border: 1px solid #ff8182; padding: 8px 12px; margin: 12px 0; }
+  a { color: #0969da; text-decoration: none; } a:hover { text-decoration: underline; }
+  footer { margin-top: 32px; color: #59636e; font-size: 12px; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;h1&gt;3GPP CR digest – 02 Dec 2026&lt;/h1&gt;
+&lt;div class=&quot;meta&quot;&gt;
+  Run #2 · Rel-18+ ·
+  changes since 02 Dec 2026 ·
+  categories F, B, C listed first
+&lt;/div&gt;
+
+
+
+&lt;table class=&quot;summary&quot;&gt;
+  &lt;tr&gt;&lt;th&gt;Spec&lt;/th&gt;&lt;th&gt;New CRs&lt;/th&gt;&lt;th&gt;New revisions&lt;/th&gt;&lt;th&gt;Status changes&lt;/th&gt;&lt;/tr&gt;
+  
+  &lt;tr&gt;&lt;td&gt;&lt;a href=&quot;#spec-24.501&quot;&gt;24.501&lt;/a&gt;&lt;/td&gt;
+      &lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;1&lt;/td&gt;&lt;/tr&gt;
+  
+  &lt;tr&gt;&lt;td&gt;&lt;a href=&quot;#spec-24.301&quot;&gt;24.301&lt;/a&gt;&lt;/td&gt;
+      &lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;/tr&gt;
+  
+  &lt;tr&gt;&lt;td&gt;&lt;a href=&quot;#spec-38.331&quot;&gt;38.331&lt;/a&gt;&lt;/td&gt;
+      &lt;td class=&quot;num&quot;&gt;1&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;1&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;1&lt;/td&gt;&lt;/tr&gt;
+  
+  &lt;tr&gt;&lt;td&gt;&lt;a href=&quot;#spec-36.331&quot;&gt;36.331&lt;/a&gt;&lt;/td&gt;
+      &lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;/tr&gt;
+  
+  &lt;tr&gt;&lt;td&gt;&lt;a href=&quot;#spec-38.321&quot;&gt;38.321&lt;/a&gt;&lt;/td&gt;
+      &lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;/tr&gt;
+  
+  &lt;tr&gt;&lt;td&gt;&lt;a href=&quot;#spec-38.322&quot;&gt;38.322&lt;/a&gt;&lt;/td&gt;
+      &lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;/tr&gt;
+  
+  &lt;tr&gt;&lt;td&gt;&lt;a href=&quot;#spec-38.323&quot;&gt;38.323&lt;/a&gt;&lt;/td&gt;
+      &lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;/tr&gt;
+  
+  &lt;tr&gt;&lt;td&gt;&lt;a href=&quot;#spec-38.300&quot;&gt;38.300&lt;/a&gt;&lt;/td&gt;
+      &lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;/tr&gt;
+  
+  &lt;tr&gt;&lt;td&gt;&lt;a href=&quot;#spec-36.300&quot;&gt;36.300&lt;/a&gt;&lt;/td&gt;
+      &lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;td class=&quot;num&quot;&gt;0&lt;/td&gt;&lt;/tr&gt;
+  
+  &lt;tr&gt;&lt;th&gt;Total&lt;/th&gt;&lt;th class=&quot;num&quot;&gt;1&lt;/th&gt;&lt;th class=&quot;num&quot;&gt;1&lt;/th&gt;&lt;th class=&quot;num&quot;&gt;2&lt;/th&gt;&lt;/tr&gt;
+&lt;/table&gt;
+
+
+&lt;h2 id=&quot;spec-24.501&quot;&gt;TS 24.501
+  &lt;small&gt;· 1 change · &lt;a href=&quot;https://portal.3gpp.org/ChangeRequests.aspx?q=1&amp;amp;specnumber=24.501&amp;amp;release=193,194,195,196&amp;amp;pageindex=0&quot;&gt;all CRs on the portal&lt;/a&gt;&lt;/small&gt;&lt;/h2&gt;
+
+&lt;table&gt;
+  &lt;tr&gt;&lt;th&gt;Change&lt;/th&gt;&lt;th&gt;CR&lt;/th&gt;&lt;th&gt;Rev&lt;/th&gt;&lt;th&gt;Cat&lt;/th&gt;&lt;th&gt;Release&lt;/th&gt;&lt;th&gt;Title&lt;/th&gt;
+      &lt;th&gt;WG TDoc · status · meeting&lt;/th&gt;&lt;th&gt;TSG TDoc · status · meeting&lt;/th&gt;&lt;th&gt;Source&lt;/th&gt;&lt;th&gt;Work item&lt;/th&gt;&lt;/tr&gt;
+  
+  &lt;tr class=&quot;status_change&quot;&gt;
+    &lt;td&gt;
+      &lt;span class=&quot;ev status_change&quot;&gt;status&lt;/span&gt;
+      
+      &lt;div class=&quot;muted&quot;&gt;WG: postponed → &lt;span class=&quot;st ok&quot;&gt;agreed&lt;/span&gt;&lt;/div&gt;
+      
+    &lt;/td&gt;
+    &lt;td&gt;&lt;a href=&quot;https://portal.3gpp.org/desktopmodules/CRs/CrDetails.aspx?CrId=618354&quot;&gt;7296&lt;/a&gt;&lt;/td&gt;
+    &lt;td&gt;1&lt;/td&gt;
+    &lt;td class=&quot;cat first&quot;&gt;F&lt;/td&gt;
+    &lt;td&gt;Rel-20&lt;/td&gt;
+    &lt;td&gt;AUTHENTICATION FAILURE when emergency service active&lt;/td&gt;
+    &lt;td&gt;&lt;a href=&quot;https://portal.3gpp.org/ngppapp/CreateTdoc.aspx?mode=view&amp;amp;contributionUid=C1-266675&quot;&gt;C1-266675&lt;/a&gt; &lt;a class=&quot;muted&quot; href=&quot;https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=C1-266675&quot;&gt;[zip]&lt;/a&gt;
+        &lt;br&gt;&lt;span class=&quot;st ok&quot;&gt;agreed&lt;/span&gt;
+        &lt;span class=&quot;muted&quot;&gt;CT1#164&lt;/span&gt;&lt;/td&gt;
+    &lt;td&gt;&lt;span class=&quot;muted&quot;&gt;–&lt;/span&gt;
+        
+        &lt;span class=&quot;muted&quot;&gt;&lt;/span&gt;
+        &lt;/td&gt;
+    &lt;td&gt;MediaTek Inc.&lt;/td&gt;
+    &lt;td class=&quot;muted&quot;&gt;5GProtoc20-CT&lt;/td&gt;
+  &lt;/tr&gt;
+  
+&lt;/table&gt;
+
+
+&lt;h2 id=&quot;spec-24.301&quot;&gt;TS 24.301
+  &lt;small&gt;· 0 changes · &lt;a href=&quot;https://portal.3gpp.org/ChangeRequests.aspx?q=1&amp;amp;specnumber=24.301&amp;amp;release=193,194,195,196&amp;amp;pageindex=0&quot;&gt;all CRs on the portal&lt;/a&gt;&lt;/small&gt;&lt;/h2&gt;
+
+&lt;p class=&quot;none&quot;&gt;No changes this week.&lt;/p&gt;
+
+
+&lt;h2 id=&quot;spec-38.331&quot;&gt;TS 38.331
+  &lt;small&gt;· 3 changes · &lt;a href=&quot;https://portal.3gpp.org/ChangeRequests.aspx?q=1&amp;amp;specnumber=38.331&amp;amp;release=193,194,195,196&amp;amp;pageindex=0&quot;&gt;all CRs on the portal&lt;/a&gt;&lt;/small&gt;&lt;/h2&gt;
+
+&lt;table&gt;
+  &lt;tr&gt;&lt;th&gt;Change&lt;/th&gt;&lt;th&gt;CR&lt;/th&gt;&lt;th&gt;Rev&lt;/th&gt;&lt;th&gt;Cat&lt;/th&gt;&lt;th&gt;Release&lt;/th&gt;&lt;th&gt;Title&lt;/th&gt;
+      &lt;th&gt;WG TDoc · status · meeting&lt;/th&gt;&lt;th&gt;TSG TDoc · status · meeting&lt;/th&gt;&lt;th&gt;Source&lt;/th&gt;&lt;th&gt;Work item&lt;/th&gt;&lt;/tr&gt;
+  
+  &lt;tr class=&quot;revised&quot;&gt;
+    &lt;td&gt;
+      &lt;span class=&quot;ev revised&quot;&gt;new rev&lt;/span&gt;
+      
+    &lt;/td&gt;
+    &lt;td&gt;&lt;a href=&quot;https://portal.3gpp.org/desktopmodules/CRs/CrDetails.aspx?CrId=999001&quot;&gt;5947&lt;/a&gt;&lt;/td&gt;
+    &lt;td&gt;4&lt;/td&gt;
+    &lt;td class=&quot;cat first&quot;&gt;F&lt;/td&gt;
+    &lt;td&gt;Rel-19&lt;/td&gt;
+    &lt;td&gt;Correction on missing RRC processing latency of RRCResume with applicability reporting&lt;/td&gt;
+    &lt;td&gt;&lt;a href=&quot;https://portal.3gpp.org/ngppapp/CreateTdoc.aspx?mode=view&amp;amp;contributionUid=R2-2609999&quot;&gt;R2-2609999&lt;/a&gt; &lt;a class=&quot;muted&quot; href=&quot;https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2609999&quot;&gt;[zip]&lt;/a&gt;
+        &lt;br&gt;&lt;span class=&quot;st ok&quot;&gt;agreed&lt;/span&gt;
+        &lt;span class=&quot;muted&quot;&gt;RAN2#136&lt;/span&gt;&lt;/td&gt;
+    &lt;td&gt;&lt;a href=&quot;https://portal.3gpp.org/ngppapp/CreateTdoc.aspx?mode=view&amp;amp;contributionUid=RP-262545&quot;&gt;RP-262545&lt;/a&gt; &lt;a class=&quot;muted&quot; href=&quot;https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=RP-262545&quot;&gt;[zip]&lt;/a&gt;
+        
+        &lt;span class=&quot;muted&quot;&gt;RAN#114&lt;/span&gt;
+        &lt;/td&gt;
+    &lt;td&gt;Apple&lt;/td&gt;
+    &lt;td class=&quot;muted&quot;&gt;NR_AIML_air-Core&lt;/td&gt;
+  &lt;/tr&gt;
+  
+  &lt;tr class=&quot;new&quot;&gt;
+    &lt;td&gt;
+      &lt;span class=&quot;ev new&quot;&gt;new CR&lt;/span&gt;
+      
+    &lt;/td&gt;
+    &lt;td&gt;&lt;a href=&quot;https://portal.3gpp.org/desktopmodules/CRs/CrDetails.aspx?CrId=999002&quot;&gt;5951&lt;/a&gt;&lt;/td&gt;
+    &lt;td&gt;-&lt;/td&gt;
+    &lt;td class=&quot;cat first&quot;&gt;B&lt;/td&gt;
+    &lt;td&gt;Rel-19&lt;/td&gt;
+    &lt;td&gt;Introduction of NR NTN enhancements (week-2 test row)&lt;/td&gt;
+    &lt;td&gt;&lt;a href=&quot;https://portal.3gpp.org/ngppapp/CreateTdoc.aspx?mode=view&amp;amp;contributionUid=R2-2609998&quot;&gt;R2-2609998&lt;/a&gt; &lt;a class=&quot;muted&quot; href=&quot;https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2609998&quot;&gt;[zip]&lt;/a&gt;
+        &lt;br&gt;&lt;span class=&quot;st ok&quot;&gt;agreed&lt;/span&gt;
+        &lt;span class=&quot;muted&quot;&gt;RAN2#136&lt;/span&gt;&lt;/td&gt;
+    &lt;td&gt;&lt;span class=&quot;muted&quot;&gt;–&lt;/span&gt;
+        
+        &lt;span class=&quot;muted&quot;&gt;&lt;/span&gt;
+        &lt;/td&gt;
+    &lt;td&gt;Xiaomi, Ericsson&lt;/td&gt;
+    &lt;td class=&quot;muted&quot;&gt;NR_LPWUS-Core&lt;/td&gt;
+  &lt;/tr&gt;
+  
+  &lt;tr class=&quot;status_change&quot;&gt;
+    &lt;td&gt;
+      &lt;span class=&quot;ev status_change&quot;&gt;status&lt;/span&gt;
+      
+      &lt;div class=&quot;muted&quot;&gt;TSG: – → &lt;span class=&quot;st ok&quot;&gt;approved&lt;/span&gt;&lt;/div&gt;
+      
+    &lt;/td&gt;
+    &lt;td&gt;&lt;a href=&quot;https://portal.3gpp.org/desktopmodules/CRs/CrDetails.aspx?CrId=619194&quot;&gt;5950&lt;/a&gt;&lt;/td&gt;
+    &lt;td&gt;1&lt;/td&gt;
+    &lt;td class=&quot;cat&quot;&gt;A&lt;/td&gt;
+    &lt;td&gt;Rel-18&lt;/td&gt;
+    &lt;td&gt;Clarification on validity duration in NTN-Config&lt;/td&gt;
+    &lt;td&gt;&lt;a href=&quot;https://portal.3gpp.org/ngppapp/CreateTdoc.aspx?mode=view&amp;amp;contributionUid=R2-2609413&quot;&gt;R2-2609413&lt;/a&gt; &lt;a class=&quot;muted&quot; href=&quot;https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=R2-2609413&quot;&gt;[zip]&lt;/a&gt;
+        &lt;br&gt;&lt;span class=&quot;st ok&quot;&gt;agreed&lt;/span&gt;
+        &lt;span class=&quot;muted&quot;&gt;RAN2#136&lt;/span&gt;&lt;/td&gt;
+    &lt;td&gt;&lt;a href=&quot;https://portal.3gpp.org/ngppapp/CreateTdoc.aspx?mode=view&amp;amp;contributionUid=RP-262543&quot;&gt;RP-262543&lt;/a&gt; &lt;a class=&quot;muted&quot; href=&quot;https://portal.3gpp.org/ngppapp/DownloadTDoc.aspx?contributionUid=RP-262543&quot;&gt;[zip]&lt;/a&gt;
+        &lt;br&gt;&lt;span class=&quot;st ok&quot;&gt;approved&lt;/span&gt;
+        &lt;span class=&quot;muted&quot;&gt;RAN#114&lt;/span&gt;
+        &lt;div class=&quot;muted&quot;&gt;→ v18.12.0&lt;/div&gt;&lt;/td&gt;
+    &lt;td&gt;Qualcomm Inc.&lt;/td&gt;
+    &lt;td class=&quot;muted&quot;&gt;NR_NTN_solutions-Core&lt;/td&gt;
+  &lt;/tr&gt;
+  
+&lt;/table&gt;
+
+
+&lt;h2 id=&quot;spec-36.331&quot;&gt;TS 36.331
+  &lt;small&gt;· 0 changes · &lt;a href=&quot;https://portal.3gpp.org/ChangeRequests.aspx?q=1&amp;amp;specnumber=36.331&amp;amp;release=193,194,195,196&amp;amp;pageindex=0&quot;&gt;all CRs on the portal&lt;/a&gt;&lt;/small&gt;&lt;/h2&gt;
+
+&lt;p class=&quot;none&quot;&gt;No changes this week.&lt;/p&gt;
+
+
+&lt;h2 id=&quot;spec-38.321&quot;&gt;TS 38.321
+  &lt;small&gt;· 0 changes · &lt;a href=&quot;https://portal.3gpp.org/ChangeRequests.aspx?q=1&amp;amp;specnumber=38.321&amp;amp;release=193,194,195,196&amp;amp;pageindex=0&quot;&gt;all CRs on the portal&lt;/a&gt;&lt;/small&gt;&lt;/h2&gt;
+
+&lt;p class=&quot;none&quot;&gt;No changes this week.&lt;/p&gt;
+
+
+&lt;h2 id=&quot;spec-38.322&quot;&gt;TS 38.322
+  &lt;small&gt;· 0 changes · &lt;a href=&quot;https://portal.3gpp.org/ChangeRequests.aspx?q=1&amp;amp;specnumber=38.322&amp;amp;release=193,194,195,196&amp;amp;pageindex=0&quot;&gt;all CRs on the portal&lt;/a&gt;&lt;/small&gt;&lt;/h2&gt;
+
+&lt;p class=&quot;none&quot;&gt;No changes this week.&lt;/p&gt;
+
+
+&lt;h2 id=&quot;spec-38.323&quot;&gt;TS 38.323
+  &lt;small&gt;· 0 changes · &lt;a href=&quot;https://portal.3gpp.org/ChangeRequests.aspx?q=1&amp;amp;specnumber=38.323&amp;amp;release=193,194,195,196&amp;amp;pageindex=0&quot;&gt;all CRs on the portal&lt;/a&gt;&lt;/small&gt;&lt;/h2&gt;
+
+&lt;p class=&quot;none&quot;&gt;No changes this week.&lt;/p&gt;
+
+
+&lt;h2 id=&quot;spec-38.300&quot;&gt;TS 38.300
+  &lt;small&gt;· 0 changes · &lt;a href=&quot;https://portal.3gpp.org/ChangeRequests.aspx?q=1&amp;amp;specnumber=38.300&amp;amp;release=193,194,195,196&amp;amp;pageindex=0&quot;&gt;all CRs on the portal&lt;/a&gt;&lt;/small&gt;&lt;/h2&gt;
+
+&lt;p class=&quot;none&quot;&gt;No changes this week.&lt;/p&gt;
+
+
+&lt;h2 id=&quot;spec-36.300&quot;&gt;TS 36.300
+  &lt;small&gt;· 0 changes · &lt;a href=&quot;https://portal.3gpp.org/ChangeRequests.aspx?q=1&amp;amp;specnumber=36.300&amp;amp;release=193,194,195,196&amp;amp;pageindex=0&quot;&gt;all CRs on the portal&lt;/a&gt;&lt;/small&gt;&lt;/h2&gt;
+
+&lt;p class=&quot;none&quot;&gt;No changes this week.&lt;/p&gt;
+
+
+
+&lt;footer&gt;Generated by cr-watcher 1.0.0 from the 3GPP portal CR list. Facts in this table come straight from portal.3gpp.org.&lt;/footer&gt;
+&lt;/body&gt;
+&lt;/html&gt;"></iframe>
+
+<footer>Generated by <code>tools/make_demo_snapshot.py</code>. Week-1 pages: portal.3gpp.org CR lists for Rel-18+, saved 2 Dec 2026 and trimmed to a few rows per spec.
+CR 5951 and CR 5947 rev 4 are test rows that do not exist on the portal.</footer>
+</main></body></html>

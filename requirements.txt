@@ -1,0 +1,7 @@
+requests>=2.31
+beautifulsoup4>=4.12
+PyYAML>=6.0
+Jinja2>=3.1
+Flask>=3.0        # web UI (start_ui.bat)
+truststore>=0.9   # use the Windows certificate store (corporate HTTPS inspection)
+pytest>=8.0

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<p class="sub">Weekly changes to the CRs on the {{ cfg.specs|length }} specs you watch.</p>
+
+{% if total == 0 %}
+<div class="callout"><strong>Start here:</strong> no baseline yet. Click <strong>Create baseline</strong> to store today's CR lists.
+Weekly runs then report only what changed after today.</div>
+{% endif %}
+
+<div class="grid stats">
+  <div class="stat">
+    <div class="label">Last weekly run</div>
+    <div class="value">{% if last_run %}#{{ last_run.run_id }}{% else %}–{% endif %}</div>
+    <div class="detail">{% if last_run %}{{ last_run.started_at|when }}{% else %}No weekly run yet{% endif %}</div>
+  </div>
+  <div class="stat">
+    <div class="label">Changes in last run</div>
+    <div class="value">{{ last_run.n_events if last_run else 0 }}</div>
+    <div class="detail">{% if last_run %}{{ last_run.n_new or 0 }} new · {{ last_run.n_revised or 0 }} revised · {{ last_run.n_status or 0 }} status{% else %}–{% endif %}</div>
+  </div>
+  <div class="stat">
+    <div class="label">CR revisions tracked</div>
+    <div class="value">{{ "{:,}".format(total) }}</div>
+    <div class="detail">Rel-{{ cfg.min_release }} to Rel-{{ cfg.max_release }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">Last update</div>
+    <div class="value" style="font-size:18px; padding-top:6px">{% if last_any %}{{ last_any.started_at|when }}{% else %}Never{% endif %}</div>
+    <div class="detail">{% if last_any %}{{ last_any.kind }} · run #{{ last_any.run_id }}{% if last_any.errors %} · <span style="color:var(--bad)">with errors</span>{% endif %}{% endif %}</div>
+  </div>
+</div>
+
+<div class="grid two">
+  <div>
+    <div class="card">
+      <h2>Specs</h2>
+      <table>
+        <tr><th>Spec</th><th class="num">CRs stored</th><th class="num">Approved at TSG</th>
+            <th class="num">New</th><th class="num">New rev</th><th class="num">Status</th><th></th></tr>
+        {% for s in overview %}
+        <tr>
+          <td><strong>TS {{ s.spec }}</strong></td>
+          <td class="num">{{ "{:,}".format(s.stored) }}</td>
+          <td class="num">{{ "{:,}".format(s.approved) }}</td>
+          <td class="num {{ 'zero' if not s.new }}">{{ s.new }}</td>
+          <td class="num {{ 'zero' if not s.revised }}">{{ s.revised }}</td>
+          <td class="num {{ 'zero' if not s.status_change }}">{{ s.status_change }}</td>
+          <td class="nowrap"><a href="{{ url_for('crs', spec=s.spec) }}">Search</a>
+              {% if last_run and s.changes %} · <a href="{{ url_for('digest', run_id=last_run.run_id) }}#spec-{{ s.spec }}">Digest</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      <p class="muted" style="margin:8px 0 0">New / New rev / Status = changes found in the last weekly run.</p>
+    </div>
+
+    <div class="card">
+      <h2>Latest changes {% if last_run %}<span class="muted">· run #{{ last_run.run_id }}</span>{% endif %}</h2>
+      {% if recent %}
+      <table>
+        <tr><th>Change</th><th>Spec</th><th>CR</th><th>Rev</th><th>Cat</th><th>Title</th></tr>
+        {% for e in recent %}
+        <tr>
+          <td><span class="ev {{ e.event }}">{{ {"new": "new CR", "revised": "new rev", "status_change": "status"}[e.event] }}</span>
+            {% if e.event == "status_change" %}<div class="muted">{{ e.field|upper }}: {{ e.old_status or "–" }} → <span class="st {{ status_class(e.new_status) }}">{{ e.new_status or "–" }}</span></div>{% endif %}</td>
+          <td class="nowrap">{{ e.spec }}</td>
+          <td><a href="{{ url_for('cr_detail', spec=e.spec, cr_no=e.cr_no) }}">{{ e.cr_no }}</a></td>
+          <td>{{ e.rev }}</td>
+          <td class="cat {{ 'first' if e.category in cfg.categories_first }}">{{ e.category }}</td>
+          <td>{{ e.title }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      <p style="margin:10px 0 0"><a class="btn small" href="{{ url_for('digest', run_id=last_run.run_id) }}">Open full digest</a></p>
+      {% else %}
+      <p class="empty">{% if last_run %}No changes in the last run.{% else %}Changes appear here after the first weekly run.{% endif %}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card" id="runpanel">
+    <h2>Run</h2>
+    {% if sources|length > 1 %}
+    <label class="field" style="margin-top:0">Source
+      <select id="source" style="margin-left:8px">
+        {% for label, _ in sources %}<option value="{{ loop.index0 }}">{{ label }}</option>{% endfor %}
+      </select></label>
+    {% else %}
+    <input type="hidden" id="source" value="0">
+    <p class="muted" style="margin-top:0">Source: {{ sources[0][0] }}</p>
+    {% endif %}
+
+    <div class="actions" style="margin-top:12px">
+      {% if total == 0 %}
+      <button class="btn primary" data-kind="backfill">Create baseline</button>
+      {% else %}
+      <button class="btn primary" data-kind="run">Run now</button>
+      <button class="btn danger" id="rebuild">Rebuild baseline</button>
+      {% endif %}
+    </div>
+    <div class="confirm" id="confirm">
+      Rebuilding stores the current state again without reporting changes. Use it after changing the release range.
+      <div class="actions" style="margin-top:8px"><button class="btn small" data-kind="backfill">Yes, rebuild</button>
+      <button class="btn small" id="cancel">Cancel</button></div>
+    </div>
+
+    <div id="jobbox" style="display:none">
+      <div class="progress"><div id="bar"></div></div>
+      <div class="runmsg"><span id="msg"></span><span id="elapsed"></span></div>
+      <pre class="log" id="log"></pre>
+      <div id="result"></div>
+    </div>
+    <p class="muted" style="margin-bottom:0">{% if live %}A live run downloads about 60 portal pages and takes 3–5 minutes. You can keep using the other pages meanwhile.{% else %}Demo mode: runs read the saved pages in tests\fixtures and write to demo\out\ only. Create the baseline from week 1, then run week 2.{% endif %}</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.CRW = { csrf: "{{ csrf_token }}", job: {{ (job.to_json() if job else None)|tojson }},
+                 digestUrl: "{{ url_for('digest', run_id=0) }}".replace(/0$/, "") };
+</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

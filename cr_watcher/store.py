@@ -1,0 +1,154 @@
+"""SQLite storage: current CR state, change events and run log.
+
+Tables follow the plan's data model; columns added during the build are
+marked "(added)". sqlite3 ships with Python, so there is no server to run:
+the whole database is the single file data/cr.db.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+
+from cr_watcher.diff import Event
+from cr_watcher.parse import RECORD_FIELDS, CrRecord
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS run (
+    run_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at    TEXT NOT NULL,
+    finished_at   TEXT,                 -- (added)
+    kind          TEXT NOT NULL,        -- (added) 'backfill' or 'run'
+    specs_fetched TEXT,                 -- comma-separated
+    errors        TEXT                  -- one line per failed spec
+);
+
+CREATE TABLE IF NOT EXISTS cr (
+    spec TEXT NOT NULL, cr_no TEXT NOT NULL, rev TEXT NOT NULL,
+    category TEXT, release TEXT, from_ver TEXT, to_ver TEXT, title TEXT,
+    wg_doc TEXT, wg_status TEXT,        -- wg_status (added)
+    wg_meeting TEXT, wg_source TEXT,    -- (added)
+    tsg_doc TEXT, tsg_status TEXT,
+    tsg_meeting TEXT, tsg_source TEXT,  -- (added)
+    wi TEXT, remarks TEXT,              -- remarks (added)
+    portal_cr_id TEXT,                  -- (added) for the CR-details link
+    cover_date TEXT,                    -- not on the portal list; filled from the cover sheet in M4
+    first_seen TEXT, last_seen TEXT,
+    PRIMARY KEY (spec, cr_no, rev)
+);
+
+CREATE TABLE IF NOT EXISTS cr_event (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id     INTEGER NOT NULL REFERENCES run(run_id),
+    spec TEXT NOT NULL, cr_no TEXT NOT NULL, rev TEXT NOT NULL,
+    event      TEXT NOT NULL CHECK (event IN ('new', 'revised', 'status_change')),
+    field      TEXT,                    -- (added) 'wg' or 'tsg' for status_change
+    old_status TEXT,
+    new_status TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_event_run ON cr_event(run_id);
+"""
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class Store:
+    def __init__(self, db_path: Path):
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(db_path)
+        self.db.row_factory = sqlite3.Row  # rows behave like dicts: row["title"]
+        self.db.executescript(SCHEMA)
+
+    def close(self) -> None:
+        self.db.close()
+
+    # Context-manager protocol: lets callers write `with Store(path) as st:`
+    # and the DB is closed automatically at the end of the block.
+    def __enter__(self) -> "Store":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    # ---- runs ---------------------------------------------------------------
+    def start_run(self, kind: str) -> int:
+        cur = self.db.execute("INSERT INTO run (started_at, kind) VALUES (?, ?)", (now_iso(), kind))
+        self.db.commit()
+        return int(cur.lastrowid)
+
+    def finish_run(self, run_id: int, specs: list[str], errors: list[str]) -> None:
+        self.db.execute(
+            "UPDATE run SET finished_at=?, specs_fetched=?, errors=? WHERE run_id=?",
+            (now_iso(), ",".join(specs), "\n".join(errors) or None, run_id),
+        )
+        self.db.commit()
+
+    def get_run(self, run_id: int) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM run WHERE run_id=?", (run_id,)).fetchone()
+
+    def latest_run_id(self, kind: str = "run") -> int | None:
+        row = self.db.execute(
+            "SELECT MAX(run_id) AS r FROM run WHERE kind=? AND finished_at IS NOT NULL", (kind,)
+        ).fetchone()
+        return row["r"]
+
+    def previous_run(self, run_id: int) -> sqlite3.Row | None:
+        """The finished run (any kind) just before run_id - the digest's 'since' date."""
+        return self.db.execute(
+            "SELECT * FROM run WHERE run_id < ? AND finished_at IS NOT NULL ORDER BY run_id DESC LIMIT 1",
+            (run_id,),
+        ).fetchone()
+
+    # ---- CR state -----------------------------------------------------------
+    def load_spec(self, spec: str) -> dict[tuple[str, str, str], CrRecord]:
+        """Everything we know about one spec, keyed by (spec, cr_no, rev)."""
+        cols = ", ".join(RECORD_FIELDS)
+        rows = self.db.execute(f"SELECT {cols} FROM cr WHERE spec=?", (spec,)).fetchall()
+        # Dict comprehension: {key_expr: value_expr for item in iterable}
+        recs = [CrRecord(**{k: (r[k] or "") for k in RECORD_FIELDS}) for r in rows]
+        return {rec.key: rec for rec in recs}
+
+    def upsert(self, records: list[CrRecord]) -> None:
+        """Insert new rows, update existing ones; keeps first_seen on updates."""
+        ts = now_iso()
+        cols = ", ".join(RECORD_FIELDS)
+        marks = ", ".join("?" for _ in RECORD_FIELDS)
+        updates = ", ".join(f"{c}=excluded.{c}" for c in RECORD_FIELDS if c not in ("spec", "cr_no", "rev"))
+        sql = (
+            f"INSERT INTO cr ({cols}, first_seen, last_seen) VALUES ({marks}, ?, ?) "
+            f"ON CONFLICT(spec, cr_no, rev) DO UPDATE SET {updates}, last_seen=excluded.last_seen"
+        )
+        # getattr(obj, "name") reads a field by its name given as a string.
+        self.db.executemany(sql, [tuple(getattr(r, c) for c in RECORD_FIELDS) + (ts, ts) for r in records])
+        self.db.commit()
+
+    def delete_keys(self, keys: list[tuple[str, str, str]]) -> None:
+        self.db.executemany("DELETE FROM cr WHERE spec=? AND cr_no=? AND rev=?", keys)
+        self.db.commit()
+
+    def count(self, spec: str | None = None) -> int:
+        if spec:
+            return self.db.execute("SELECT COUNT(*) FROM cr WHERE spec=?", (spec,)).fetchone()[0]
+        return self.db.execute("SELECT COUNT(*) FROM cr").fetchone()[0]
+
+    # ---- events -------------------------------------------------------------
+    def add_events(self, run_id: int, events: list[Event]) -> None:
+        self.db.executemany(
+            "INSERT INTO cr_event (run_id, spec, cr_no, rev, event, field, old_status, new_status) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [(run_id, e.spec, e.cr_no, e.rev, e.event, e.field, e.old, e.new) for e in events],
+        )
+        self.db.commit()
+
+    def events_for_run(self, run_id: int) -> list[sqlite3.Row]:
+        """Events of one run joined with the CR row they refer to."""
+        return self.db.execute(
+            """SELECT e.event, e.field, e.old_status, e.new_status, c.*
+               FROM cr_event e JOIN cr c
+                 ON c.spec = e.spec AND c.cr_no = e.cr_no AND c.rev = e.rev
+               WHERE e.run_id = ? ORDER BY e.id""",
+            (run_id,),
+        ).fetchall()

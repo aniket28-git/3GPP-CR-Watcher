@@ -1,0 +1,74 @@
+"""Load config.yaml into a typed Config object.
+
+Python idiom - @dataclass: generates __init__, __repr__ and __eq__ from the
+annotated fields, much like a C struct with a constructor for free.
+"""
+
+from __future__ import annotations  # lets us write `list[str]` style hints everywhere
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+# Project root = the folder that contains the cr_watcher package.
+# Path(__file__) is this file; .resolve().parent goes up one directory.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CONFIG = PROJECT_ROOT / "config.yaml"
+
+
+@dataclass
+class Config:
+    specs: list[str]
+    min_release: int = 18
+    max_release: int = 21
+    categories_first: list[str] = field(default_factory=lambda: ["F", "B", "C"])
+    proxy: str | None = None
+    output_dir: Path = Path("reports")
+    request_delay_s: float = 2.0
+    db_path: Path = Path("data/cr.db")
+    cache_dir: Path = Path("data/cache")
+    cache_ttl_hours: float = 12.0
+    timeout_s: float = 90.0
+    max_pages_per_spec: int = 80
+
+    @property
+    def release_ids(self) -> list[int]:
+        """Portal release IDs for the configured range.
+
+        The 3GPP portal numbers releases internally as Rel-N -> 175 + N
+        (Rel-18 = 193, Rel-19 = 194, Rel-20 = 195), verified against the
+        portal's release filter in M1.
+        """
+        return [175 + n for n in range(self.min_release, self.max_release + 1)]
+
+
+def load_config(path: str | Path | None = None) -> Config:
+    """Read YAML and turn relative paths into absolute ones next to the file."""
+    cfg_path = Path(path) if path else DEFAULT_CONFIG
+    cfg_path = cfg_path.resolve()
+    # `with open(...) as f:` closes the file automatically, even on exceptions
+    # (like a C++ RAII object going out of scope).
+    with open(cfg_path, encoding="utf-8") as f:
+        raw = yaml.safe_load(f) or {}
+
+    base = cfg_path.parent
+
+    def rel(p: str | None, default: str) -> Path:
+        # Inner helper function: resolve a config path relative to the YAML file.
+        return (base / (p or default)).resolve()
+
+    return Config(
+        specs=[str(s) for s in raw.get("specs", [])],
+        min_release=int(raw.get("min_release", 18)),
+        max_release=int(raw.get("max_release", 21)),
+        categories_first=[str(c) for c in raw.get("categories_first", ["F", "B", "C"])],
+        proxy=raw.get("proxy") or None,
+        output_dir=rel(raw.get("output_dir"), "reports"),
+        request_delay_s=float(raw.get("request_delay_s", 2)),
+        db_path=rel(raw.get("db_path"), "data/cr.db"),
+        cache_dir=rel(raw.get("cache_dir"), "data/cache"),
+        cache_ttl_hours=float(raw.get("cache_ttl_hours", 12)),
+        timeout_s=float(raw.get("timeout_s", 90)),
+        max_pages_per_spec=int(raw.get("max_pages_per_spec", 80)),
+    )

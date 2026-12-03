@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Search CRs{% endblock %}
+{% block content %}
+<h1>Search CRs</h1>
+<p class="sub">All stored CR revisions. Text search covers title, work item, TDoc numbers, source companies and the CR number.</p>
+
+<form class="card filters" method="get">
+  <label>Text<input type="text" name="q" value="{{ filters.q }}" placeholder="e.g. NTN, R2-2609413, Qualcomm" size="26"></label>
+  {% for col, label in [("spec", "Spec"), ("release", "Release"), ("category", "Cat"), ("wg_status", "WG status"), ("tsg_status", "TSG status")] %}
+  <label>{{ label }}
+    <select name="{{ col }}">
+      <option value="">All</option>
+      {% for v in options[col] %}<option {{ 'selected' if filters[col] == v }}>{{ v }}</option>{% endfor %}
+    </select></label>
+  {% endfor %}
+  <button class="btn primary" type="submit">Search</button>
+  <a class="btn" href="{{ url_for('crs') }}">Clear</a>
+</form>
+
+<div class="card">
+  <p class="muted" style="margin-top:0">{{ "{:,}".format(total) }} revision{{ "" if total == 1 else "s" }}{% if pages > 1 %} · page {{ page }} of {{ pages }}{% endif %}</p>
+  {% if rows %}
+  <table>
+    <tr><th>Spec</th><th>CR</th><th>Rev</th><th>Cat</th><th>Release</th><th>Title</th><th>WG TDoc · status</th><th>TSG TDoc · status</th><th>Source</th><th>First seen</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td class="nowrap">{{ r.spec }}</td>
+      <td><a href="{{ url_for('cr_detail', spec=r.spec, cr_no=r.cr_no) }}">{{ "(no #)" if r.cr_no.startswith("TBD:") else r.cr_no }}</a></td>
+      <td>{{ r.rev }}</td>
+      <td class="cat {{ 'first' if r.category in cfg.categories_first }}">{{ r.category }}</td>
+      <td class="nowrap">{{ r.release }}</td>
+      <td>{{ r.title }}<div class="muted">{{ r.wi }}</div></td>
+      <td class="nowrap"><a href="{{ tdoc_view.format(r.wg_doc) }}" target="_blank">{{ r.wg_doc }}</a><br>
+          {% if r.wg_status %}<span class="st {{ status_class(r.wg_status) }}">{{ r.wg_status }}</span>{% endif %} <span class="muted">{{ r.wg_meeting }}</span></td>
+      <td class="nowrap">{% if r.tsg_doc %}<a href="{{ tdoc_view.format(r.tsg_doc) }}" target="_blank">{{ r.tsg_doc }}</a><br>{% else %}<span class="muted">–</span><br>{% endif %}
+          {% if r.tsg_status %}<span class="st {{ status_class(r.tsg_status) }}">{{ r.tsg_status }}</span>{% endif %} <span class="muted">{{ r.tsg_meeting }}</span></td>
+      <td>{{ r.wg_source }}</td>
+      <td class="nowrap muted">{{ r.first_seen|when }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if pages > 1 %}
+  <div class="pager">
+    {% if page > 1 %}<a class="btn small" href="{{ url_for('crs', page=page-1, **args) }}">← Previous</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn small" href="{{ url_for('crs', page=page+1, **args) }}">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <p class="empty">No CRs match. {% if total == 0 and not args %}The database is empty: create the baseline on the dashboard first.{% endif %}</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<p class="sub">Saved to <code>{{ cfg_path }}</code>. The command line and the weekly task use the same file.</p>
+
+{% if errors %}<div class="flash bad"><strong>Not saved:</strong><br>{{ errors|join("<br>"|safe) }}</div>{% endif %}
+
+{# Values: what was just submitted (after an error) or the current config #}
+{% set v_specs = form.specs if form else cfg.specs|join(", ") %}
+{% set v_min = form.min_release if form else cfg.min_release %}
+{% set v_max = form.max_release if form else cfg.max_release %}
+{% set v_cats = form.getlist("categories_first") if form else cfg.categories_first %}
+{% set v_proxy = form.proxy if form else (cfg.proxy or "") %}
+{% set v_out = form.output_dir if form else raw_output_dir %}
+{% set v_delay = form.request_delay_s if form else cfg.request_delay_s %}
+{% set v_ttl = form.cache_ttl_hours if form else cfg.cache_ttl_hours %}
+
+<form class="card" method="post" style="max-width:760px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  <label class="field" for="specs">Specs to watch <span class="hint">comma or space separated, e.g. 24.501, 38.331</span></label>
+  <textarea id="specs" name="specs" rows="2">{{ v_specs }}</textarea>
+
+  <label class="field">Releases</label>
+  Rel-<input type="number" name="min_release" value="{{ v_min }}" min="8" max="30" style="width:70px">
+  to Rel-<input type="number" name="max_release" value="{{ v_max }}" min="8" max="30" style="width:70px">
+  <span class="hint">Set “from” to 17 to include Rel-17 (e.g. NB-NTN). After changing this, rebuild the baseline.</span>
+
+  <label class="field">Categories listed first in the digest</label>
+  <div class="checks">{% for c in all_cats %}<label><input type="checkbox" name="categories_first" value="{{ c }}" {{ 'checked' if c in v_cats }}> {{ c }}</label>{% endfor %}</div>
+
+  <label class="field" for="proxy">Proxy <span class="hint">leave empty for a direct connection or the HTTPS_PROXY variable</span></label>
+  <input type="text" id="proxy" name="proxy" value="{{ v_proxy }}" placeholder="http://proxy.company:8080" size="40">
+
+  <label class="field" for="output_dir">Digest folder <span class="hint">relative to the config file, or a full path such as a shared drive</span></label>
+  <input type="text" id="output_dir" name="output_dir" value="{{ v_out }}" size="60">
+
+  <label class="field">Politeness and cache</label>
+  <input type="number" step="0.5" min="0" name="request_delay_s" value="{{ v_delay }}" style="width:80px"> seconds between page downloads ·
+  <input type="number" step="1" min="0" name="cache_ttl_hours" value="{{ v_ttl }}" style="width:80px"> hours to reuse downloaded pages
+
+  <div class="actions" style="margin-top:22px">
+    <button class="btn primary" type="submit">Save settings</button>
+    <a class="btn" href="{{ url_for('settings') }}">Discard changes</a>
+  </div>
+</form>
+{% endblock %}

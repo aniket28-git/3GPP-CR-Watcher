@@ -1,0 +1,245 @@
+# 3GPP CR watcher (v1)
+
+A weekly job that tells the team which 3GPP CRs changed on the specs we own.
+v1 covers milestones M1 to M3 of the plan. It **fetches** the CR list for each watched spec, **stores** it in SQLite, **diffs** it against last week and writes an **HTML digest**: one section per spec, categories F/B/C first, status changes highlighted and linked to the WG and TSG documents.
+
+Plan: https://claude.ai/artifact/KW8LmgGuDyhCTah8x1UgHp
+
+---
+
+## Important: the data source changed in M1
+
+The plan assumed per-spec pages like `https://www.3gpp.org/DynaReport/24501-CRs.htm`.
+M1 checked this (2 Dec 2026). That page format exists only for a few specs (21.102 works). **All nine watchlist specs return "Sorry, no informations about this document are available".**
+
+v1 therefore reads the **3GPP portal CR list**, which is public, needs no login, and holds richer data:
+
+```
+https://portal.3gpp.org/ChangeRequests.aspx?q=1&specnumber=38.331&release=193,194,195,196&pageindex=0
+```
+
+* `release=193,194,195,196` = Rel-18 … Rel-21 (the portal numbers releases as Rel-N → 175+N)
+* 200 rows per page, newest first; `pageindex` pages through the rest
+* Per row: spec, CR #, rev, category, impacted version, target release, title, WG TDoc + status + meeting + source, TSG TDoc + status + meeting + source, new version, work items, remarks
+
+Size today (Rel-18+): 24.501 ≈ 27 pages, 38.331 ≈ 12, 24.301 ≈ 10, the rest 1–4. That is about 60 pages per weekly run, roughly 1 MB each, so a run takes **3–5 minutes**. Pages are cached for 12 h in `data/cache`.
+
+---
+
+## Quick start (Windows work laptop)
+
+You need **Python 3.11 or newer** ([python.org](https://www.python.org/downloads/); tick *Add python.exe to PATH*).
+
+1. Unzip `cr-watcher.zip` anywhere, e.g. `C:\tools\cr-watcher`.
+2. Double-click **`setup.bat`** (or run it in a terminal). It creates `.venv` and installs the libraries.
+   * Behind a proxy? First run `set HTTPS_PROXY=http://proxy.company:8080` in the same terminal, then `setup.bat`.
+3. **`run_tests.bat`**: 42 tests on saved 3GPP pages. No network needed.
+   **`docs\demo-snapshot.html`** walks through the whole flow with real captured output; open it in a browser.
+   **`demo.bat`** runs M1–M3 offline on the same pages and opens the digest. It writes only to `demo\out\`.
+4. If 3gpp.org needs a proxy, set `proxy:` in `config.yaml`.
+5. Then, in a terminal in that folder:
+
+```bat
+.venv\Scripts\python -m cr_watcher fetch       & rem M1: CR count per spec (no database)
+.venv\Scripts\python -m cr_watcher backfill    & rem baseline: store today's state, no events
+run_weekly.bat                                  & rem every week: fetch + diff + digest
+schedule_weekly.bat                             & rem register Monday 09:00 in Task Scheduler
+```
+
+Open `reports\latest.html` in a browser to read the digest.
+
+> The first `run` after `backfill` normally shows few or no changes. The digest only becomes interesting a week later, or right after a TSG plenary.
+
+---
+
+## Web UI
+
+Double-click **`start_ui.bat`**. Your browser opens **http://127.0.0.1:8765/**, which only this laptop can reach. Keep the black window open while you use it.
+
+| Screen | What you can do |
+|---|---|
+| **Dashboard** | See the last run, changes per spec and the latest changes. Use **Run now** (or **Create baseline** the first time) with a live progress bar and log; the page updates itself when the run ends. **Rebuild baseline** is for after a release-range change. |
+| **Digests** | Every run, newest first. Open or download each weekly digest. |
+| **Search CRs** | Filter all stored CRs by text (title, WI, TDoc, source, CR #), spec, release, category, WG status and TSG status. Click a CR for all its revisions and its change history. |
+| **Settings** | Edit specs, releases, categories, proxy, digest folder and politeness delay. Saves to `config.yaml`, so the CLI and the weekly task use the same values. |
+
+**`demo_ui.bat`** opens the same UI in **demo mode**, using saved pages with no network. It writes only to `demo\out\`. Click **Create baseline**, pick **Demo week 2** as the source, then click **Run now**.
+
+Notes:
+* The UI and `run_weekly.bat` share one database. The scheduled task keeps running whether the UI is open or not.
+* Only one run at a time; a second click while a run is going is refused.
+* Every form carries a security token, and requests addressed to any other host name are refused. A web page in your browser therefore cannot start runs or change settings behind your back.
+* `start_ui.bat --port 9000` uses another port. `--no-browser` skips opening a tab.
+* **Team web page (later):** `--host 0.0.0.0` makes it reachable from the network. Before sharing it, put it behind a production server (e.g. `waitress`) and add sign-in. That is the next step and is not done yet.
+
+## What each milestone looks like
+
+### M1: `python -m cr_watcher fetch`
+
+Downloads and parses every page and prints the CR count per spec. Nothing is stored. Output from the saved fixtures (`--offline tests/fixtures`, page 0 only, trimmed to a few rows):
+
+```
+Spec       Pages  CR rows   Portal  Newest CR
+------------------------------------------------------------------------------
+24.501      1/27        6     5271  CR 7297 rev 1 (Rel-20) General section for MO-SMS2ERC con
+24.301      1/10        5     1971  CR 4776 rev - (Rel-20) Adding the missing Iu mode in deri
+38.331      1/12        6     2261  CR 5950 rev 1 (Rel-18) Clarification on validity duration
+...
+```
+
+On the network you will see `27/27`, `12/12` and so on, and `CR rows` close to the `Portal` column. It is slightly lower if a row is listed twice: duplicate keys are dropped and logged.
+
+### M2: `backfill`, then `run`
+
+From `demo.bat`, which uses `--config demo\config.yaml` so your real database is untouched:
+
+```
+> python -m cr_watcher --offline tests/fixtures backfill
+Baseline stored (run #1): 50 CR revisions for 9 specs in ...\data\cr.db
+
+> python -m cr_watcher --offline tests/fixtures/week2 run
+Run #2: 4 events
+  24.501  CR 7296   rev 1  status_change   WG: postponed -> agreed
+  38.331  CR 5947   rev 4  revised
+  38.331  CR 5950   rev 1  status_change   TSG: - -> approved
+  38.331  CR 5951   rev -  new
+Digest: ...\reports\cr-digest-2026-12-02-run2.html
+```
+
+`tests/fixtures/week2` is the real week-1 pages plus four known edits (see `tools/make_week2_fixtures.py`). The test `tests/test_store.py` checks that exactly these four events are logged, and none on a repeat run.
+
+### M3: the HTML digest
+
+`reports/latest.html`, with an example in `docs/sample-digest.html`:
+
+* a summary table: new CRs / new revisions / status changes per spec
+* one section per spec in config order; categories F, B, C first, then by change type and newest CR
+* status changes highlighted in yellow with `WG: postponed → agreed` / `TSG: – → approved`
+* links: CR number → portal CR details; WG/TSG TDoc → TDoc page, plus a `[zip]` download link
+* a red box at the top if any spec failed to fetch, so missing data is never silent
+
+---
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `python -m cr_watcher fetch` | M1: fetch + parse, print counts. No DB writes. |
+| `python -m cr_watcher backfill` | Store the current state as the baseline. Records no events. |
+| `python -m cr_watcher run` | Fetch, diff against the DB, record events, write the digest. |
+| `python -m cr_watcher run --no-digest` | Same without the HTML. |
+| `python -m cr_watcher report [--run-id N]` | Re-render the digest of a past run (default: latest). |
+| `python -m cr_watcher ui [--demo] [--port N]` | Start the web UI (see above). |
+
+Options before the command: `--config FILE`, `--specs 24.501 38.331` (override the list), `--offline DIR` (read saved pages), `-v` (debug log).
+Exit codes: `0` OK, `2` one or more specs failed (still writes the digest for the rest), `1` usage problem.
+
+A spec added to `config.yaml` later is baselined automatically on its first `run`, without flooding the digest.
+
+## How changes are detected
+
+The key is `(spec, cr_no, rev)`, as in the plan. Each run compares the fresh rows with the DB:
+
+| Event | Meaning |
+|---|---|
+| `new` | A CR number never seen before for this spec |
+| `revised` | A new revision of a known CR (rev 1 → rev 2) |
+| `status_change` | The WG or TSG status of a known revision changed (`field` = `wg` / `tsg`) |
+
+Rules:
+* When rev N+1 appears, the portal flips rev N to `revised` at WG. That flip is not reported separately.
+* A CR listed without a number is stored as `TBD:<WG TDoc>`. When it gets its number, the row is replaced quietly.
+* Rows that vanish from the portal are logged but produce no event.
+* Title-only edits are not events.
+
+## Configuration (`config.yaml`)
+
+| Key | Default | Notes |
+|---|---|---|
+| `specs` | the 9 plan specs | NAS, RRC, L2, stage 2 |
+| `min_release` / `max_release` | 18 / 21 | bump `max_release` when Rel-22 opens |
+| `categories_first` | `[F, B, C]` | digest ordering |
+| `proxy` | `null` | e.g. `http://proxy.company:8080`; otherwise the `HTTPS_PROXY` env var is used |
+| `output_dir` | `reports/` | |
+| `request_delay_s` | 2 | pause between page downloads |
+| `db_path`, `cache_dir` | `data/…` | added in build |
+| `cache_ttl_hours` | 12 | a re-run on the same day reuses pages |
+| `timeout_s`, `max_pages_per_spec` | 90, 80 | safety limits |
+
+Paths are relative to `config.yaml`, so Task Scheduler can start the job from any folder.
+
+## Project layout
+
+```
+cr-watcher/
+  config.yaml
+  cr_watcher/
+    __main__.py        # `python -m cr_watcher` entry point
+    main.py            # CLI: fetch, backfill, run, report, ui
+    service.py         # backfill + weekly run, shared by CLI and web UI
+    web/               # Flask UI: app.py, jobs.py (background runs), queries.py, templates/, static/
+    config.py          # (added) loads config.yaml
+    fetch.py           # portal pages: retry, delay, proxy, cache, paging
+    parse.py           # HTML grid -> CrRecord (columns found by header text)
+    store.py           # SQLite: cr, cr_event, run
+    diff.py            # new / revised / status_change
+    report.py          # Jinja2 HTML digest
+    templates/digest.html.j2
+  tests/               # pytest; fixtures = real portal pages (+ week2 with known edits)
+  tools/make_week2_fixtures.py
+  docs/sample-digest.html
+  docs/demo-snapshot.html  # whole flow, real output (tools/make_demo_snapshot.py)
+  demo/config.yaml     # offline demo writes to demo/out/
+  setup.bat  demo.bat  start_ui.bat  demo_ui.bat  run_weekly.bat  schedule_weekly.bat  run_tests.bat
+  data/                # cr.db, cache/, cr-watcher.log (created at runtime)
+  reports/             # digests (created at runtime)
+```
+`enrich.py`, `summarize.py` and `deliver.py` arrive with M4–M5.
+
+### Database
+
+`data/cr.db` is a normal SQLite file. You can open it with [DB Browser for SQLite](https://sqlitebrowser.org/) or `sqlite3`. Useful queries:
+
+```sql
+-- Everything that changed in the last run
+SELECT e.event, e.field, e.old_status, e.new_status, c.spec, c.cr_no, c.rev, c.title
+FROM cr_event e JOIN cr c USING (spec, cr_no, rev)
+WHERE e.run_id = (SELECT MAX(run_id) FROM run WHERE kind = 'run');
+
+-- Approved Rel-19 CRs on 38.331 with the version they created
+SELECT cr_no, rev, category, title, tsg_meeting, to_ver FROM cr
+WHERE spec = '38.331' AND release = 'Rel-19' AND tsg_status = 'approved' ORDER BY cr_no DESC;
+```
+
+Columns added beyond the plan: `wg_status`, `wg_meeting`, `wg_source`, `tsg_meeting`, `tsg_source`, `remarks`, `portal_cr_id`, and in `cr_event`, `field`. In `run` the additions are `kind` and `finished_at`. `cover_date` stays empty: the portal list does not show it, and M4 fills it from the cover sheet.
+
+## Troubleshooting
+
+* **`SSLError` / certificate verify failed**: the company inspects HTTPS. `truststore` (installed by `setup.bat`) makes Python trust the Windows certificate store, which normally fixes this. Check that `pip install -r requirements.txt` succeeded.
+* **`ProxyError` / timeouts**: set `proxy:` in `config.yaml`, or `set HTTPS_PROXY=...` before running.
+* **`ParseError: CR grid columns missing`**: the portal changed its layout. The run stops for that spec and the digest shows a red box. Save a fresh page as a fixture, adjust `HEADER_TO_FIELD` in `parse.py`, and re-run the tests.
+* **Slow**: about 60 pages × (download + 2 s delay). Only the weekly run pays this; same-day re-runs use the cache.
+* Everything is logged to `data\cr-watcher.log`.
+
+---
+
+## Python idioms used here (for C/C++ readers)
+
+| You'll see | Read it as |
+|---|---|
+| `@dataclass class CrRecord: spec: str ...` | A struct; Python writes the constructor, `==` and printing for you. `frozen=True` makes it const (and hashable, so usable as a map key). |
+| `@property def key(self)` | A getter you read like a field: `rec.key`, not `rec.key()`. |
+| `dict[str, int]`, `list[CrRecord]`, `str \| None` | Type hints only, not enforced at runtime. `X \| None` ≈ a nullable pointer. |
+| `{r.key: r for r in records}` | Build a hash map in one line (a "comprehension"). Same with `[...]` for lists and `{...}` for sets. |
+| `with Store(path) as st:` | RAII: `st` is closed when the block ends, even after an exception. |
+| `for spec, res, err in fetch_all(...)` with `yield` | A generator: a lazy iterator that hands back one result at a time. |
+| `CrRecord(**values)` | Expand a dict into named arguments: `CrRecord(spec=..., cr_no=...)`. |
+| `sorted(rows, key=lambda r: (...))` | Sort by a computed tuple, compared field by field like `std::tie`. |
+| `a or b` | `a` if it is "truthy" (not None/empty/0), else `b`. Used for defaults. |
+| `try: ... except (A, B) as exc:` | `catch` for several exception types. |
+| `if __name__ == "__main__":` | `main()`: runs only when the file is executed, not imported. |
+| `.venv` | A per-project copy of Python plus libraries, like a vendored toolchain. Nothing is installed system-wide. |
+
+## Next (v2, plan M4–M5)
+
+M4 reads the reason, summary and consequences from each new CR's cover sheet (`[zip]` link → .docx). M5 adds the LLM summary with an impact tag, plus email or Teams delivery.
