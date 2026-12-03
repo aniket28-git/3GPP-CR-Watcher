@@ -6,6 +6,7 @@
     python -m cr_watcher report     M3: re-render the digest for a past run
     python -m cr_watcher ui         local web UI in your browser (http://127.0.0.1:8765)
     python -m cr_watcher retag      recompute generation/layer/feature tags (no network)
+    python -m cr_watcher covers     Phase 7: read cover sheets of stored CRs that have none yet
 
 Common options: --config FILE, --specs 24.501 38.331, --offline DIR, -v
 The real work lives in service.py, so the CLI and the web UI behave identically.
@@ -21,7 +22,7 @@ from pathlib import Path
 from cr_watcher.config import Config, load_config
 from cr_watcher.fetch import Fetcher, FetchResult
 from cr_watcher.report import write_digest
-from cr_watcher.service import backfill, fetch_specs, retag, weekly_run
+from cr_watcher.service import backfill, covers, fetch_specs, make_downloader, retag, weekly_run
 from cr_watcher.store import Store
 
 log = logging.getLogger("cr_watcher")
@@ -87,6 +88,10 @@ def cmd_run(cfg: Config, fetcher: Fetcher, specs: list[str], digest: bool = True
     for e in res.events:
         extra = f"  {e.field.upper()}: {e.old or '-'} -> {e.new or '-'}" if e.event == "status_change" else ""
         print(f"  {e.spec:<7} CR {e.cr_no:<6} rev {e.rev:<2} {e.event:<14}{extra}")
+    if res.covers:
+        print(f"\nCover {res.covers.summary_line}")
+        for p in res.covers.problems:
+            print("  COVER", p)
     for w in res.incomplete:
         print("WARNING", w)
     for e in res.errors:
@@ -122,6 +127,17 @@ def cmd_retag(cfg: Config) -> int:
     return 0
 
 
+def cmd_covers(cfg: Config, fetcher: Fetcher, specs: list[str] | None, limit: int, retry: bool) -> int:
+    """Fill in cover sheets for CRs stored before Phase 7 (newest first, `limit` at a time)."""
+    def show(msg: str, done: int, total: int) -> None:
+        print(f"  [{done + 1}/{total}] {msg}")
+    stats = covers(cfg, make_downloader(cfg, fetcher), specs=specs, limit=limit, retry=retry, progress=show)
+    print(f"\nCover {stats.summary_line}")
+    for p in stats.problems:
+        print("  COVER", p)
+    return 0
+
+
 def cmd_ui(cfg: Config, args: argparse.Namespace) -> int:
     # Imported here so the CLI still works if Flask is not installed.
     from cr_watcher.web.app import serve
@@ -154,6 +170,9 @@ def build_parser() -> argparse.ArgumentParser:
     rep = sub.add_parser("report", help="re-render the digest of a run")
     rep.add_argument("--run-id", type=int, help="default: latest run")
     sub.add_parser("retag", help="recompute generation/layer/feature tags for all stored CRs")
+    cv = sub.add_parser("covers", help="read cover sheets of stored CRs that have none yet (newest first)")
+    cv.add_argument("--limit", type=int, default=50, help="at most this many TDocs (default 50, ~2 s each)")
+    cv.add_argument("--retry", action="store_true", help="also retry CRs stored as 'not available'")
     ui = sub.add_parser("ui", help="start the web UI in your browser")
     ui.add_argument("--host", default="127.0.0.1",
                     help="127.0.0.1 = only this laptop (default); 0.0.0.0 = reachable from the network")
@@ -163,7 +182,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-COMMANDS = {"fetch", "backfill", "run", "report", "ui", "retag"}
+COMMANDS = {"fetch", "backfill", "run", "report", "ui", "retag", "covers"}
 
 
 def normalise_specs_arg(argv: list[str]) -> list[str]:
@@ -208,4 +227,6 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ui(cfg, args)
     if args.command == "retag":
         return cmd_retag(cfg)
+    if args.command == "covers":
+        return cmd_covers(cfg, fetcher, parse_specs(args.specs), args.limit, args.retry)
     return 1

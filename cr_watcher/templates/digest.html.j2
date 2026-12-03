@@ -35,6 +35,11 @@
   .filters select { font: inherit; padding: 2px 6px; }
   .bundle { border: 1px solid #d0d7de; border-radius: 6px; padding: 10px 12px; margin: 8px 0; font-size: 13px; }
   .bundle ul { margin: 6px 0 0; padding-left: 18px; }
+  tr.cover-row td { background: #fbfcfd; border-top: none; padding: 4px 10px 8px 28px; font-size: 13px; }
+  .cover dt { font-weight: 600; color: #59636e; font-size: 11px; text-transform: uppercase; margin-top: 4px; }
+  .cover dd { margin: 0 0 2px; white-space: pre-line; }
+  .cover .impact { color: #59636e; }
+  .warn { background: #fff8c5; border: 1px solid #d4a72c; padding: 8px 12px; margin: 12px 0; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -48,6 +53,14 @@
 {% if errors %}
 <div class="errors"><strong>Problems in this run – changes for these specs may be missing from this digest:</strong>
   <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+{% if cover_stats is defined and cover_stats.total %}
+<p class="muted">Cover sheets read for {{ cover_stats.ok }} of {{ cover_stats.total }} new CRs and revisions.</p>
+{% if cover_problems %}
+<div class="warn"><strong>Cover sheets not fully read ({{ cover_problems|length }}):</strong>
+  <ul>{% for p in cover_problems %}<li><a href="#{{ p.anchor }}">{{ p.label }}</a> ({{ p.wg_doc or "no TDoc" }}): {{ p.why }}</li>{% endfor %}</ul></div>
+{% endif %}
 {% endif %}
 
 <table class="summary">
@@ -108,6 +121,17 @@
     <td>{{ r.wg_source }}</td>
     <td class="muted">{{ r.wi }}</td>
   </tr>
+  {% if r.cover and r.cover.readable %}{% set c = r.cover %}
+  <tr class="cover-row"><td colspan="10"><dl class="cover">
+    {% if c.reason %}<dt>Reason for change</dt><dd>{{ c.reason|truncate(700) }}</dd>{% endif %}
+    {% if c.summary %}<dt>Summary of change</dt><dd>{{ c.summary|truncate(700) }}</dd>{% endif %}
+    {% if c.consequences %}<dt>Consequences if not approved</dt><dd>{{ c.consequences|truncate(400) }}</dd>{% endif %}
+    <dt>Clauses affected</dt><dd>{{ c.clauses or "–" }}</dd>
+    <dt>Other specs affected</dt><dd>{% for o in c.other_affected %}{{ o.kind }}{% if o.refs %}: {{ o.refs }}{% endif %}{% if not loop.last %}; {% endif %}{% else %}none{% endfor %}</dd>
+    {% if c.impact_analysis %}<dt>Impact analysis</dt><dd class="impact">{{ c.impact_analysis|truncate(500) }}</dd>{% endif %}
+    <dd class="muted">From the cover sheet of {{ r.wg_doc }}{% if c.cover_date %}, dated {{ c.cover_date }}{% endif %}.</dd>
+  </dl></td></tr>
+  {% endif %}
   {% endfor %}
 </table>
 {% else %}
@@ -128,6 +152,8 @@
         return !want[k] || (r.getAttribute('data-' + k) || '').split('|').indexOf(want[k]) >= 0;
       });
       r.style.display = ok ? '' : 'none'; if (ok) shown++;
+      var n = r.nextElementSibling;   // the cover-sheet row belongs to the CR row above it
+      if (n && n.classList.contains('cover-row')) n.style.display = r.style.display;
     });
     var fc = document.getElementById('fcount'); if (fc) fc.textContent = shown + ' of ' + rows.length + ' changes shown';
   }

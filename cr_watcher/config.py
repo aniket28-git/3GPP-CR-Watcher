@@ -34,6 +34,10 @@ class Config:
     # Phase 6: overrides for cr_watcher.tags.DEFAULT_RULES (generation_map, multi_rat,
     # layer_rules, features, no_bundle_wi). Empty = use the defaults.
     tag_rules: dict = field(default_factory=dict)
+    # Phase 7: read the cover sheet of every new/revised CR (one TDoc download each).
+    enrich_covers: bool = True
+    # LibreOffice for legacy .doc cover sheets; None = look on PATH and in Program Files.
+    soffice_path: str | None = None
 
     @property
     def release_ids(self) -> list[int]:
@@ -75,4 +79,6 @@ def load_config(path: str | Path | None = None) -> Config:
         timeout_s=float(raw.get("timeout_s", 90)),
         max_pages_per_spec=int(raw.get("max_pages_per_spec", 80)),
         tag_rules=dict(raw.get("tag_rules") or {}),
+        enrich_covers=bool(raw.get("enrich_covers", True)),
+        soffice_path=raw.get("soffice_path") or None,
     )

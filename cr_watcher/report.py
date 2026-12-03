@@ -6,6 +6,7 @@ The page has no external CSS/JS, so it can be mailed or put on a share as-is.
 
 from __future__ import annotations
 
+import json
 import shutil
 from collections import defaultdict
 from datetime import datetime
@@ -41,6 +42,21 @@ def _status_class(status: str) -> str:
     return "neutral"
 
 
+def cover_view(row) -> dict | None:
+    """A cr_cover row as a dict for the templates (other_specs decoded from JSON)."""
+    if row is None:
+        return None
+    c = dict(row)
+    try:
+        c["other_specs"] = json.loads(c["other_specs"] or "[]")
+    except ValueError:
+        c["other_specs"] = []
+    # Only the boxes ticked "Y" matter to a reader; refs may be empty if none were listed.
+    c["other_affected"] = [o for o in c["other_specs"] if o.get("affected")]
+    c["readable"] = c["status"] in ("ok", "partial")
+    return c
+
+
 def build_context(store: Store, cfg: Config, run_id: int) -> dict:
     run = store.get_run(run_id)
     if run is None:
@@ -50,6 +66,8 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
     cat_rank = {c: i for i, c in enumerate(cfg.categories_first)}
     event_rows = [dict(r) for r in store.events_for_run(run_id)]
     tags = store.tags_by_key([(r["spec"], r["cr_no"], r["rev"]) for r in event_rows])
+    covers = store.covers_by_key([(r["spec"], r["cr_no"], r["rev"]) for r in event_rows])
+    cover_rows: dict = {}   # one entry per new/revised CR revision, for the summary box
     empty = {"generation": [], "layer": [], "feature": []}
 
     # defaultdict(list): a dict that creates an empty list the first time a key is used.
@@ -72,6 +90,11 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         r["tsg_class"] = _status_class(r["tsg_status"])
         r["new_class"] = _status_class(r["new_status"] or "")
         r["cat_first"] = r["category"] in cat_rank
+        # Phase 7: cover sheet under new CRs and new revisions (not under status changes)
+        key = (r["spec"], r["cr_no"], r["rev"])
+        r["cover"] = cover_view(covers.get(key)) if r["event"] in ("new", "revised") else None
+        if r["event"] in ("new", "revised"):
+            cover_rows[key] = (r, r["cover"])
         by_spec[r["spec"]].append(r)
         counts[r["spec"]][r["event"]] += 1
 
@@ -115,6 +138,22 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         "layer": [l for l in LAYERS if l in present["layer"]],
         "feat": sorted(present["feat"]),
     }
+    # Cover-sheet box: how many were read, and why the others were not.
+    cover_problems = []
+    for (r, c) in cover_rows.values():
+        if c is None:
+            why = "not read (cover-sheet step off, or run stopped before it)"
+        elif c["status"] == "ok":
+            continue
+        elif c["status"] == "partial":
+            why = "partial – reason or summary empty on the cover sheet"
+        else:
+            why = f"{c['status']} – {c['error'] or 'no reason recorded'}"
+        cover_problems.append({"label": f"{r['spec']} CR {r['cr_label']} rev {r['rev']}",
+                               "anchor": r["anchor"], "wg_doc": r["wg_doc"], "why": why})
+    cover_stats = {"total": len(cover_rows),
+                   "ok": sum(1 for _, c in cover_rows.values() if c and c["status"] == "ok")}
+
     started = datetime.fromisoformat(run["started_at"]).astimezone()
     since = datetime.fromisoformat(prev["started_at"]).astimezone() if prev else None
     return {
@@ -124,6 +163,8 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         "sections": sections,
         "totals": totals,
         "bundles": run_bundles,
+        "cover_problems": cover_problems,
+        "cover_stats": cover_stats,
         "filters": filters,
         "errors": (run["errors"] or "").splitlines(),
         "releases": f"Rel-{cfg.min_release}+",

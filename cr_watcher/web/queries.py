@@ -126,3 +126,10 @@ def cr_history(con: sqlite3.Connection, spec: str, cr_no: str) -> tuple[list[dic
         """SELECT e.*, r.started_at FROM cr_event e JOIN run r USING (run_id)
            WHERE e.spec=? AND e.cr_no=? ORDER BY e.id""", (spec, cr_no)).fetchall()]
     return revs, events
+
+
+def covers_for(con: sqlite3.Connection, spec: str, cr_no: str) -> dict:
+    """{rev: cover dict} for every revision of one CR that has a cr_cover row (Phase 7)."""
+    from cr_watcher.report import cover_view
+    rows = con.execute("SELECT * FROM cr_cover WHERE spec=? AND cr_no=?", (spec, cr_no)).fetchall()
+    return {r["rev"]: cover_view(r) for r in rows}

@@ -17,7 +17,7 @@
     {% for r in revs %}
     <tr>
       <td><strong>{{ r.rev }}</strong></td>
-      <td class="nowrap"><a href="{{ tdoc_view.format(r.wg_doc) }}" target="_blank">{{ r.wg_doc }}</a> <a class="muted" href="{{ tdoc_dl.format(r.wg_doc) }}">[zip]</a></td>
+      <td class="nowrap">{% if r.wg_doc %}<a href="{{ tdoc_view.format(r.wg_doc) }}" target="_blank">{{ r.wg_doc }}</a> <a class="muted" href="{{ tdoc_dl.format(r.wg_doc) }}">[zip]</a>{% else %}<span class="muted">–</span>{% endif %}</td>
       <td>{% if r.wg_status %}<span class="st {{ status_class(r.wg_status) }}">{{ r.wg_status }}</span>{% endif %}</td>
       <td class="nowrap">{{ r.wg_meeting }}</td>
       <td>{{ r.wg_source }}</td>
@@ -30,6 +30,45 @@
     {% endfor %}
   </table>
   <p class="muted" style="margin:10px 0 0">Work item: {{ latest.wi or "–" }}{% if latest.remarks %} · Remarks: {{ latest.remarks }}{% endif %}</p>
+</div>
+
+{% macro cover_block(c, r) %}
+  {% if c.readable %}
+  <dl class="cover">
+    <dt>Reason for change</dt><dd>{{ c.reason or "–" }}</dd>
+    <dt>Summary of change</dt><dd>{{ c.summary or "–" }}</dd>
+    <dt>Consequences if not approved</dt><dd>{{ c.consequences or "–" }}</dd>
+    <dt>Clauses affected</dt><dd>{{ c.clauses or "–" }}</dd>
+    <dt>Other specs affected</dt>
+    <dd>{% for o in c.other_specs %}<div>{{ o.kind }}: <strong>{{ {True: "yes", False: "no", None: "–"}[o.affected] }}</strong>{% if o.refs %} · {{ o.refs }}{% endif %}</div>{% else %}–{% endfor %}</dd>
+    {% if c.impact_analysis %}<dt>Impact analysis</dt><dd>{{ c.impact_analysis }}</dd>{% endif %}
+  </dl>
+  <p class="muted" style="margin:8px 0 0">From {{ c.source_file or "the cover sheet" }} in
+    <a href="{{ tdoc_view.format(c.wg_doc) }}" target="_blank">{{ c.wg_doc }}</a>{% if c.cover_date %} · dated {{ c.cover_date }}{% endif %}
+    · read {{ c.fetched_at|when }}{% if c.status == "partial" %} · <span class="st hold">partial</span>{% endif %}</p>
+  {% else %}
+  <p class="empty">Cover sheet of {{ c.wg_doc or "this revision" }} not read: <span class="st hold">{{ c.status }}</span> {{ c.error }}</p>
+  {% endif %}
+{% endmacro %}
+
+{# Newest revision that has a cover sheet: a TSG-only revision has no WG TDoc to read. #}
+{% set with_cover = revs|selectattr("rev", "in", readable_revs)|list %}
+{% set shown = with_cover[-1] if with_cover else None %}
+<div class="card">
+  <h2>Cover sheet {% if shown %}<span class="muted">· rev {{ shown.rev }}</span>{% endif %}</h2>
+  {% if shown and shown.rev != latest.rev %}
+  {% set lc = covers.get(latest.rev) %}
+  <p class="muted" style="margin:0 0 8px">Rev {{ latest.rev }} {% if not latest.wg_doc %}has no WG TDoc (TSG-level revision){% elif lc %}not read: {{ lc.status }} – {{ lc.error }}{% else %}not read yet{% endif %};
+    showing the cover sheet of rev {{ shown.rev }}.</p>
+  {% endif %}
+  {% if shown %}{{ cover_block(covers[shown.rev], shown) }}
+  {% elif covers.get(latest.rev) %}{{ cover_block(covers[latest.rev], latest) }}
+  {% elif not latest.wg_doc %}<p class="empty">No WG TDoc listed for this CR, so there is no cover sheet to read.</p>
+  {% else %}<p class="empty">Not read yet. New CRs get their cover sheet in the weekly run; for older ones run
+    <code>.venv\Scripts\python -m cr_watcher covers</code>.</p>{% endif %}
+  {% for r in with_cover[:-1]|reverse %}
+  <details style="margin-top:10px"><summary>Cover sheet of rev {{ r.rev }} ({{ r.wg_doc }})</summary>{{ cover_block(covers[r.rev], r) }}</details>
+  {% endfor %}
 </div>
 
 <div class="card">

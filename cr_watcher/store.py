@@ -60,6 +60,21 @@ CREATE TABLE IF NOT EXISTS cr_tag (
     PRIMARY KEY (spec, cr_no, rev, kind, value)
 );
 CREATE INDEX IF NOT EXISTS ix_tag_value ON cr_tag(kind, value);
+
+-- Phase 7: facts from the CR cover sheet in the WG TDoc (cr_watcher/enrich.py).
+-- status: 'ok' | 'partial' | 'not available' | 'error'; error says why.
+-- other_specs is JSON: [{"kind": "Other core specifications", "affected": true,
+--                        "refs": "TS/TR 38.306 CR 1397"}, ...]  (read by Phase 9 routing)
+CREATE TABLE IF NOT EXISTS cr_cover (
+    spec TEXT NOT NULL, cr_no TEXT NOT NULL, rev TEXT NOT NULL,
+    wg_doc TEXT,                        -- the TDoc the cover sheet was read from
+    reason TEXT, summary TEXT, consequences TEXT, clauses TEXT,
+    other_specs TEXT, impact_analysis TEXT, cover_date TEXT,
+    source_file TEXT,                   -- Word file name inside the zip
+    status TEXT NOT NULL, error TEXT,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (spec, cr_no, rev)
+);
 """
 
 
@@ -140,6 +155,7 @@ class Store:
     def delete_keys(self, keys: list[tuple[str, str, str]]) -> None:
         self.db.executemany("DELETE FROM cr WHERE spec=? AND cr_no=? AND rev=?", keys)
         self.db.executemany("DELETE FROM cr_tag WHERE spec=? AND cr_no=? AND rev=?", keys)
+        self.db.executemany("DELETE FROM cr_cover WHERE spec=? AND cr_no=? AND rev=?", keys)
         self.db.commit()
 
     # ---- tags (Phase 6) -------------------------------------------------------
@@ -172,6 +188,44 @@ class Store:
         if spec:
             return self.db.execute("SELECT COUNT(*) FROM cr WHERE spec=?", (spec,)).fetchone()[0]
         return self.db.execute("SELECT COUNT(*) FROM cr").fetchone()[0]
+
+    # ---- cover sheets (Phase 7) ----------------------------------------------
+    def crs_by_key(self, keys: list[tuple[str, str, str]]) -> dict:
+        """{key: cr row} for the given keys (one query per key; fine for a weekly run)."""
+        out = {}
+        for k in keys:
+            row = self.db.execute("SELECT * FROM cr WHERE spec=? AND cr_no=? AND rev=?", k).fetchone()
+            if row is not None:
+                out[k] = row
+        return out
+
+    def covers_by_key(self, keys: list[tuple[str, str, str]] | None = None) -> dict:
+        """{key: cr_cover row}; all rows when keys is None."""
+        rows = self.db.execute("SELECT * FROM cr_cover").fetchall()
+        wanted = set(keys) if keys is not None else None
+        return {(r["spec"], r["cr_no"], r["rev"]): r for r in rows
+                if wanted is None or (r["spec"], r["cr_no"], r["rev"]) in wanted}
+
+    def save_cover(self, key: tuple[str, str, str], wg_doc: str, status: str,
+                   cover=None, error: str | None = None) -> None:
+        """Insert or replace the cover-sheet row of one CR revision.
+
+        cover is an enrich.CoverSheet (or None when the sheet could not be read).
+        Also copies the cover date into cr.cover_date, the column kept for it since M1.
+        """
+        c = cover
+        self.db.execute(
+            """INSERT OR REPLACE INTO cr_cover (spec, cr_no, rev, wg_doc, reason, summary, consequences,
+                   clauses, other_specs, impact_analysis, cover_date, source_file, status, error, fetched_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (*key, wg_doc,
+             c.reason if c else None, c.summary if c else None, c.consequences if c else None,
+             c.clauses if c else None, c.other_specs_json() if c else None,
+             c.impact_analysis if c else None, c.cover_date if c else None,
+             c.source_file if c else None, status, error, now_iso()))
+        if c and c.cover_date:
+            self.db.execute("UPDATE cr SET cover_date=? WHERE spec=? AND cr_no=? AND rev=?", (c.cover_date, *key))
+        self.db.commit()
 
     # ---- events -------------------------------------------------------------
     def add_events(self, run_id: int, events: list[Event]) -> None:
