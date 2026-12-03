@@ -99,3 +99,13 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 8px 
 .cover { margin: 0; }
 .cover dt { font-weight: 600; color: #59636e; font-size: 12px; text-transform: uppercase; margin-top: 8px; }
 .cover dd { margin: 2px 0 0; white-space: pre-line; }
+
+/* Phase 8: AI card */
+.ai-card { border-left: 4px solid #8250df; }
+.ai-lbl { font-size: 11px; font-weight: 700; color: #8250df; background: #fbf8ff; border: 1px solid #d8b9ff;
+          border-radius: 10px; padding: 1px 8px; vertical-align: middle; text-transform: uppercase; }
+.imp { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 7px; border-radius: 4px; }
+.imp.High { background: #ffebe9; color: #a40e26; } .imp.Medium { background: #fff1e5; color: #953800; }
+.imp.Low { background: #eaeef2; color: #424a53; } .imp.None { color: #8c959f; }
+form.override { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 8px; }
+form.override label { display: flex; flex-direction: column; font-size: 12px; color: #59636e; gap: 2px; }

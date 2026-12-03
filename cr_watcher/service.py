@@ -21,6 +21,7 @@ import requests
 from cr_watcher.config import Config
 from cr_watcher.diff import Event, diff_spec
 from cr_watcher.enrich import EnrichStats, TDocDownloader, enrich
+from cr_watcher.summarize import AiStats, LlmClient, make_client, summarize
 from cr_watcher.fetch import Fetcher, FetchResult
 from cr_watcher.parse import ParseError
 from cr_watcher.report import write_digest
@@ -49,6 +50,7 @@ class RunResult:
     baselined: list[str] = field(default_factory=list)  # specs seen for the first time
     incomplete: list[str] = field(default_factory=list)  # specs where the portal hid some rows
     covers: Optional[EnrichStats] = None                # Phase 7 cover-sheet step
+    ai: Optional[AiStats] = None                        # Phase 8 AI step
     digest: Optional[Path] = None
 
 
@@ -109,6 +111,16 @@ def make_downloader(cfg: Config, fetcher: Fetcher) -> TDocDownloader:
     return TDocDownloader(cfg, offline_dirs=[d, d / "coversheets", d.parent / "coversheets"])
 
 
+def run_ai(st: Store, cfg: Config, keys: list, llm: Optional[LlmClient], progress: Progress = _noop,
+           n_specs: int = 0) -> AiStats:
+    """The AI step: builds the client from config unless one is given (tests pass a fake)."""
+    client, why = (llm, "") if llm is not None else make_client(cfg)
+    if client is None:
+        return AiStats(off_reason=why)
+    progress(f"AI summaries for {len(keys)} CRs ...", n_specs, n_specs)
+    return summarize(st, cfg, keys, client)
+
+
 def event_keys(events: list[Event]) -> list[tuple[str, str, str]]:
     """Keys of new CRs and new revisions, in order, without duplicates."""
     # dict.fromkeys keeps insertion order and drops repeats - an ordered set.
@@ -116,7 +128,8 @@ def event_keys(events: list[Event]) -> list[tuple[str, str, str]]:
 
 
 def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progress = _noop,
-               digest: bool = True, downloader: Optional[TDocDownloader] = None) -> RunResult:
+               digest: bool = True, downloader: Optional[TDocDownloader] = None,
+               llm: Optional[LlmClient] = None) -> RunResult:
     rules = TagRules(cfg.tag_rules)
     with Store(cfg.db_path) as st:
         result = RunResult(run_id=st.start_run("run"), kind="run")
@@ -157,6 +170,11 @@ def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progre
             progress(f"Reading {len(keys)} cover sheets ...", len(specs), len(specs))
             result.covers = enrich(st, cfg, keys, downloader or make_downloader(cfg, fetcher))
             log.info("%s", result.covers.summary_line)
+
+        # Phase 8: AI summary + impact per layer, only for CRs with a readable cover sheet.
+        if keys:
+            result.ai = run_ai(st, cfg, keys, llm, progress, len(specs))
+            log.info("%s", result.ai.summary_line)
 
         st.finish_run(result.run_id, result.specs_done, result.errors + result.incomplete)
         if digest:
@@ -214,3 +232,27 @@ def reparse_covers(cfg: Config, progress: Progress = _noop) -> EnrichStats:
                 if row["wg_doc"] and (cache / f"{row['wg_doc']}.zip").exists()]
         # offline_dirs=[] means "offline": only the cache is used, nothing is downloaded.
         return enrich(st, cfg, keys, TDocDownloader(cfg, offline_dirs=[]), progress=progress, force=True)
+
+
+def summarize_stored(cfg: Config, llm: Optional[LlmClient] = None, specs: Optional[list[str]] = None,
+                     limit: int = 20, force: bool = False, progress: Progress = _noop) -> AiStats:
+    """AI-summarise stored CRs that have a readable cover sheet but no current AI result.
+
+    Newest WG TDoc first. Used by `python -m cr_watcher summarize`, e.g. for the Phase 8
+    check of 20 summaries with a team lead. force=True re-asks even for cached results.
+    """
+    client, why = (llm, "") if llm is not None else make_client(cfg)
+    if client is None:
+        return AiStats(off_reason=why)
+    sql = ("SELECT v.spec, v.cr_no, v.rev FROM cr_cover v LEFT JOIN cr_ai a "
+           "ON a.spec=v.spec AND a.cr_no=v.cr_no AND a.rev=v.rev "
+           "WHERE v.status IN ('ok', 'partial') AND (? OR a.status IS NULL OR a.status <> 'ok')")
+    args: list = [1 if force else 0]
+    if specs:
+        sql += f" AND v.spec IN ({','.join('?' for _ in specs)})"
+        args += specs
+    sql += " ORDER BY substr(v.wg_doc, instr(v.wg_doc, '-') + 1) DESC LIMIT ?"
+    args.append(limit)
+    with Store(cfg.db_path) as st:
+        keys = [tuple(r) for r in st.db.execute(sql, args).fetchall()]
+        return summarize(st, cfg, keys, client, progress=progress, force=force)

@@ -59,3 +59,34 @@ enrich_covers: true
 # Legacy .doc cover sheets need LibreOffice. null = find soffice on PATH or in
 # C:\Program Files\LibreOffice. Without it those CRs show "not available".
 soffice_path: null
+
+# --- Phase 8: AI summary and impact per layer ----------------------------------
+# Only public 3GPP data is sent: the cover sheet, spec, title, category, release, tags,
+# plus team_profile and impact_rubric below. The API key is NEVER stored here: set it
+# as an environment variable (name in api_key_env), e.g. in a Command Prompt:
+#     setx ANTHROPIC_API_KEY "sk-ant-..."      (then open a new window)
+# Office PC with a company gateway: provider: openai_compatible, endpoint: <its URL>,
+# model: <its model name>, api_key_env: <the variable holding its key>.
+llm:
+  enabled: true
+  provider: anthropic          # anthropic | openai_compatible
+  model: claude-sonnet-5-5
+  api_key_env: ANTHROPIC_API_KEY
+  endpoint: null               # null = provider default; required for openai_compatible
+  timeout_s: 60
+  max_tokens: 1500
+
+# Who "impact" is judged for. Edit to match your team; every prompt includes it.
+# (Changing it re-summarises CRs on the next run, because the prompt changes.)
+team_profile: >
+  We develop the UE (device) side of a cellular modem protocol stack: NR and LTE,
+  layers PHY, MAC, RLC, PDCP, RRC and NAS (5GMM/5GSM and EMM/ESM).
+  Shipping: Rel-17 and Rel-18 NR, Rel-18 IoT NTN (NB-IoT/eMTC over satellite),
+  Rel-19 NR NTN, RedCap. Network-side only changes do not need UE work.
+
+# Impact rubric, given to the LLM and shown in the UI.
+impact_rubric:
+  High: New or changed mandatory UE behaviour, a new or changed information element in RRC or NAS, a new capability, or a change to a procedure the product already ships
+  Medium: Clarification that can change UE behaviour in corner cases; optional feature the product may support
+  Low: Wording clarification with no behaviour change; network-side only
+  None: That layer is not touched

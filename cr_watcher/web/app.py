@@ -23,13 +23,15 @@ from pathlib import Path
 from typing import Optional
 
 import yaml
-from flask import Flask, Response, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import (Flask, Response, abort, flash, jsonify, redirect, render_template, request, session,
+                   url_for)
 
 from cr_watcher import __version__
 from cr_watcher.config import DEFAULT_CONFIG, Config, load_config
 from cr_watcher.fetch import build_url
 from cr_watcher.report import CR_DETAILS, TDOC_DOWNLOAD, TDOC_VIEW, _status_class, build_context, render
 from cr_watcher.store import Store
+from cr_watcher.summarize import OVERRIDABLE, OVERRIDE_CHOICES, UE_LAYERS
 from cr_watcher.tags import GENERATIONS, LAYERS, TagRules
 from cr_watcher.web import queries as q
 from cr_watcher.web.jobs import Busy, JobManager
@@ -179,6 +181,7 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         try:
             revs, events = q.cr_history(con, spec, cr_no)
             covers = q.covers_for(con, spec, cr_no)      # Phase 7: {rev: cover sheet}
+            ai = q.ai_for(con, spec, cr_no)              # Phase 8: {rev: AI view with overrides}
             related, tags = [], {"generation": [], "layer": [], "feature": []}
             if revs:
                 rules = TagRules(state["cfg"].tag_rules)
@@ -191,7 +194,39 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         return render_template("cr_detail.html", spec=spec, cr_no=cr_no, revs=revs, events=events,
                                related=related, tags=tags, covers=covers,
                                readable_revs=[rev for rev, c in covers.items() if c["readable"]],
+                               ai=ai, layers=UE_LAYERS, choices=OVERRIDE_CHOICES, rubric=state["cfg"].impact_rubric,
+                               who=session.get("who", ""),
                                portal_url=build_url(spec, state["cfg"].release_ids, 0))
+
+    # ---- Phase 8: a lead corrects an AI value ----------------------------------------------------
+    @app.post("/cr/<spec>/<cr_no>/<rev>/override")
+    def override(spec: str, cr_no: str, rev: str):
+        f = request.form
+        field, new = f.get("field", ""), f.get("new", "")
+        who, comment = f.get("who", "").strip()[:60], f.get("comment", "").strip()[:500]
+        back = redirect(url_for("cr_detail", spec=spec, cr_no=cr_no) + "#ai")
+        if field not in OVERRIDABLE or new not in OVERRIDE_CHOICES[field]:
+            flash("Choose a field and one of its values.", "warn")
+            return back
+        if not who:
+            flash("Enter your name, so others know who corrected it.", "warn")
+            return back
+        con = db()
+        try:
+            if con.execute("SELECT 1 FROM cr WHERE spec=? AND cr_no=? AND rev=?", (spec, cr_no, rev)).fetchone() is None:
+                abort(404)
+            view = q.ai_for(con, spec, cr_no).get(rev)
+        finally:
+            con.close()
+        old = ""
+        if view:
+            old = (view["impact"][field.split(".", 1)[1]]["rating"] if field.startswith("impact.")
+                   else view[field]["value"])
+        with Store(state["cfg"].db_path) as st:
+            st.add_override((spec, cr_no, rev), field, old, new, who, comment)
+        session["who"] = who            # pre-fills the name next time (signed cookie)
+        flash(f"Saved: {field} {old or '–'} → {new} by {who}.", "ok")
+        return back
 
     # ---- settings ------------------------------------------------------------------------------
     @app.route("/settings", methods=["GET", "POST"])

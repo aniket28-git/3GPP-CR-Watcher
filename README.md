@@ -116,6 +116,50 @@ First live check (3 Dec 2026, 100 newest CRs): 91 read fully. Of the other nine,
 
 Set `enrich_covers: false` in `config.yaml` to switch the step off.
 
+## AI summary and impact per layer (Phase 8)
+
+After the cover sheets, each run asks an LLM about every new CR or new revision that has a readable cover sheet:
+- a 2–3 line plain summary;
+- an impact rating per UE layer (PHY, MAC, RLC, PDCP, RRC, NAS: High / Medium / Low / None), each with a one-line reason;
+- a suggested action;
+- an effort guess (S / M / L) and a confidence.
+
+These values are always shown with the label **"AI · check the CR"**: purple boxes in the digest, and a card on the CR page.
+
+**What is sent:** only public 3GPP data: the cover sheet, spec, title, category, release, work item and tags. The prompt also carries `team_profile` and `impact_rubric` from `config.yaml`. Nothing is sent for a CR without a readable cover sheet.
+
+**Setup (personal PC, Anthropic):** put the key in an environment variable once. Never put it in `config.yaml`.
+
+```
+setx ANTHROPIC_API_KEY "sk-ant-..."
+```
+
+Then open a **new** Command Prompt, because `setx` only affects new windows. The defaults in `config.yaml` are `provider: anthropic` and `model: claude-sonnet-5-5`. Without a key, runs still work and the digest simply has no AI boxes.
+
+**Office PC / company gateway:** any endpoint that speaks the OpenAI chat-completions API works:
+
+```yaml
+llm:
+  provider: openai_compatible
+  endpoint: https://<gateway>/v1/chat/completions
+  model: <model name on the gateway>
+  api_key_env: <variable that holds the gateway key>
+```
+
+**Caching:** each CR revision is summarised once. It is asked again only when its cover sheet, the team profile, the rubric or the prompt version (`PROMPT_VERSION` in `summarize.py`) changes. A bad answer (not the required JSON) is retried once with the error. After that the CR shows **"AI unavailable"** with the reason and is retried on the next run. One CR never stops the run.
+
+**Overrides:** on the CR page, a lead can correct any layer rating, the action or the effort, with their name and an optional comment. Corrections are stored in `cr_override` and are never touched by runs. The newest correction wins over the AI value everywhere, and is marked ✎ with the lead's name. A correction belongs to one CR revision; a new revision starts fresh.
+
+**For CRs stored before Phase 8, and for the review check** ("you and a team lead check 20 summaries; agree with ≥ 16 impact ratings"):
+
+```
+.venv\Scripts\python -m cr_watcher summarize               # 20 newest CRs with a cover sheet
+.venv\Scripts\python -m cr_watcher summarize --limit 50
+.venv\Scripts\python -m cr_watcher summarize --force       # ask again even if cached
+```
+
+Then open each CR in the web UI (`start_ui.bat` → Search CRs) and correct what you disagree with. If more than 4 of 20 need a correction, tune `team_profile` or `impact_rubric` in `config.yaml` and run `summarize` again: the changed prompt re-summarises automatically.
+
 ## What each milestone looks like
 
 ### M1: `python -m cr_watcher fetch`
@@ -175,6 +219,7 @@ Digest: ...\reports\cr-digest-2026-12-02-run2.html
 | `python -m cr_watcher report [--run-id N]` | Re-render the digest of a past run (default: latest). |
 | `python -m cr_watcher ui [--demo] [--port N]` | Start the web UI (see above). |
 | `python -m cr_watcher retag` | Recompute generation, layer and feature tags for all stored CRs (no network). |
+| `python -m cr_watcher summarize [--limit N] [--force]` | Phase 8: AI summary + impact per layer for stored CRs with a cover sheet (default 20, newest first). |
 | `python -m cr_watcher covers [--limit N] [--retry] [--reparse]` | Phase 7: read cover sheets of stored CRs that have none yet, newest first (default 50); `--reparse` re-reads stored ones from the cache. |
 
 Options before the command: `--config FILE`, `--specs 24.501 38.331` (override the list), `--offline DIR` (read saved pages), `-v` (debug log).
@@ -225,11 +270,12 @@ cr-watcher/
     service.py         # backfill + weekly run (+ retag), shared by CLI and web UI
     tags.py            # Phase 6: generation, layer and feature tags, bundles
     enrich.py          # Phase 7: TDoc download (portal redirect), cover-sheet parsing
+    summarize.py       # Phase 8: LLM clients, prompt, JSON check, cache, overrides
     web/               # Flask UI: app.py, jobs.py (background runs), queries.py, templates/, static/
     config.py          # (added) loads config.yaml
     fetch.py           # portal pages: retry, delay, proxy, cache, paging
     parse.py           # HTML grid -> CrRecord (columns found by header text)
-    store.py           # SQLite: cr, cr_event, run, cr_tag, cr_cover
+    store.py           # SQLite: cr, cr_event, run, cr_tag, cr_cover, cr_ai, cr_override
     diff.py            # new / revised / status_change
     report.py          # Jinja2 HTML digest
     templates/digest.html.j2
@@ -244,7 +290,7 @@ cr-watcher/
   data/                # cr.db, cache/, cr-watcher.log (created at runtime)
   reports/             # digests (created at runtime)
 ```
-`summarize.py`, `routing.py`, `notify.py` and the rest arrive in Phases 8–12.
+`routing.py`, `notify.py` and the rest arrive in Phases 9–12.
 
 ### Database
 
@@ -272,6 +318,8 @@ Columns added beyond the plan: `wg_status`, `wg_meeting`, `wg_source`, `tsg_meet
 * **`ProxyError` / timeouts**: set `proxy:` in `config.yaml`, or `set HTTPS_PROXY=...` before running.
 * **`ParseError: CR grid columns missing`**: the portal changed its layout. The run stops for that spec and the digest shows a red box. Save a fresh page as a fixture, adjust `HEADER_TO_FIELD` in `parse.py`, and re-run the tests.
 * **Slow**: about 60 pages × (download + 2 s delay). Only the weekly run pays this; same-day re-runs use the cache.
+* **"AI summaries: off - no API key"**: the environment variable named in `llm.api_key_env` is not set in this window. Run `setx`, then open a new Command Prompt (Task Scheduler picks it up after you log in again).
+* **"AI unavailable: HTTP 401/403"**: wrong key, or a gateway that needs another `endpoint`. **HTTP 429/529**: rate limit or overload; retried next run.
 * **Cover sheet `error: download failed`**: same network causes as above; the CR is retried on the next run, or run `covers`.
 * **Cover sheet `not available: legacy .doc ...`**: install LibreOffice (or set `soffice_path:`), then `covers --retry`.
 * Everything is logged to `data\cr-watcher.log`.
