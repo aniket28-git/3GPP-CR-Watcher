@@ -45,4 +45,33 @@
     <a class="btn" href="{{ url_for('settings') }}">Discard changes</a>
   </div>
 </form>
+
+<h2 id="routing" style="margin-top:28px">Routing (Phase 9)</h2>
+<p class="sub">Read-only here: edit these two files in a text editor; the next run re-routes. Manual reassignments are always kept.</p>
+{% if routing_error %}<div class="flash bad"><strong>Routing files have a problem:</strong> {{ routing_error }}</div>
+{% else %}<div class="flash ok">Both files are valid.</div>{% endif %}
+
+<form class="card filters" method="get" action="{{ url_for('settings') }}#routing">
+  <strong style="width:100%">Test a CR</strong>
+  <label>Spec<input name="t_spec" value="{{ t.spec }}" placeholder="38.331" size="8"></label>
+  <label>CR<input name="t_cr" value="{{ t.cr }}" placeholder="5618" size="6"></label>
+  <label>Rev<input name="t_rev" value="{{ t.rev }}" placeholder="latest" size="4"></label>
+  <label>Clauses (what if)<input name="t_clauses" value="{{ t.clauses }}" placeholder="5.3.5.3, 6.3.2" size="16"></label>
+  <label>Features (what if)<input name="t_features" value="{{ t.features }}" placeholder="NTN" size="10"></label>
+  <label>Work item (what if)<input name="t_wi" value="{{ t.wi }}" placeholder="NR_NTN_enh-Core" size="14"></label>
+  <button class="btn primary" type="submit">Test</button>
+</form>
+{% if test %}
+<div class="card">
+  <p style="margin-top:0">{% if test.found %}TS {{ test.cr.spec }} CR {{ test.cr.cr_no }} rev {{ test.cr.rev }} – {{ test.cr.title }}{% else %}<span class="muted">Not a stored CR – using only the values typed in.</span>{% endif %}<br>
+    <span class="muted">Clauses: {{ test.clauses or "–" }} · features: {{ test.features|join(", ") or "–" }} · work item: {{ test.cr.wi or "–" }}</span></p>
+  <p>Owner: <strong>{{ test.owner_lead }}</strong> ({{ test.owner }}){% if test.notify %} · notify {{ test.notify|join(", ") }}{% endif %}
+    · <strong>{{ test.rule_id }}</strong>{% if test.source == "fallback" %} <span class="muted">(in a real run the AI may suggest an owner first)</span>{% endif %}</p>
+  <p>{% if test.prefiltered %}<span class="pre-badge">Pre-filtered</span> {{ test.reason }}{% else %}Not pre-filtered.{% endif %}</p>
+  <details><summary>Rules checked, in order</summary><ol class="muted">{% for line in test.trace %}<li>{{ line }}</li>{% endfor %}</ol></details>
+</div>
+{% endif %}
+{% for name, (path, text) in routing_files.items() %}
+<div class="card"><h2>{{ name }}.yaml <span class="muted">· {{ path }}</span></h2><pre class="yaml">{{ text }}</pre></div>
+{% endfor %}
 {% endblock %}

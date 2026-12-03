@@ -45,6 +45,10 @@
   .imp.High { background: #ffebe9; color: #a40e26; } .imp.Medium { background: #fff1e5; color: #953800; }
   .imp.Low { background: #eaeef2; color: #424a53; }
   .lead { color: #116329; font-weight: 600; }
+  .owner { font-size: 12px; color: #1f2328; margin-top: 3px; }
+  .owner .who { font-weight: 600; } .owner .src { color: #59636e; }
+  tr.prefiltered td { opacity: .6; }
+  .pre { font-size: 11px; font-weight: 700; background: #eaeef2; color: #424a53; padding: 0 6px; border-radius: 4px; }
   .warn { background: #fff8c5; border: 1px solid #d4a72c; padding: 8px 12px; margin: 12px 0; font-size: 13px; }
 </style>
 </head>
@@ -61,6 +65,10 @@
   <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
 {% endif %}
 
+{% if route_stats is defined and route_stats.routed %}
+<p class="muted">Every changed CR shows its owning module lead (→). {{ route_stats.prefiltered }} of {{ route_stats.routed }} are
+  <span class="pre">pre-filtered</span> (shown dimmed, with the reason) because they look irrelevant to the product; open one to restore it.</p>
+{% endif %}
 {% if cover_stats is defined and cover_stats.total %}
 <p class="muted">Cover sheets read for {{ cover_stats.ok }} of {{ cover_stats.total }} new CRs and revisions{% if cover_stats.ai is defined %} · AI summaries for {{ cover_stats.ai }}{% if cover_stats.ai_failed %} ({{ cover_stats.ai_failed }} AI unavailable){% endif %}{% endif %}.
   {% if cover_stats.ai %}Purple boxes are AI output: a starting point, check the CR.{% endif %}</p>
@@ -105,7 +113,7 @@
   <tr><th>Change</th><th>CR</th><th>Rev</th><th>Cat</th><th>Release</th><th>Title</th>
       <th>WG TDoc · status · meeting</th><th>TSG TDoc · status · meeting</th><th>Source</th><th>Work item</th></tr>
   {% for r in s.rows %}
-  <tr class="{{ r.event }} crrow" id="{{ r.anchor }}" data-gen="{{ r.f_gen }}" data-layer="{{ r.f_layer }}" data-feat="{{ r.f_feat }}">
+  <tr class="{{ r.event }} crrow{% if r.route and r.route.prefiltered %} prefiltered{% endif %}" id="{{ r.anchor }}" data-gen="{{ r.f_gen }}" data-layer="{{ r.f_layer }}" data-feat="{{ r.f_feat }}">
     <td>
       <span class="ev {{ r.event }}">{{ {"new": "new CR", "revised": "new rev", "status_change": "status"}[r.event] }}</span>
       {% if r.event == "status_change" %}
@@ -117,7 +125,11 @@
     <td class="cat{% if r.cat_first %} first{% endif %}">{{ r.category }}</td>
     <td>{{ r.release }}</td>
     <td>{{ r.title }}{% if r.remarks %}<div class="muted">{{ r.remarks }}</div>{% endif %}
-        <div>{% for g in r.gens %}<span class="tag g">{{ g }}</span>{% endfor %}{% for l in r.layers %}<span class="tag l">{{ l }}</span>{% endfor %}{% for f in r.features %}<span class="tag f">{{ f }}</span>{% endfor %}</div></td>
+        <div>{% for g in r.gens %}<span class="tag g">{{ g }}</span>{% endfor %}{% for l in r.layers %}<span class="tag l">{{ l }}</span>{% endfor %}{% for f in r.features %}<span class="tag f">{{ f }}</span>{% endfor %}</div>
+        {% if r.route %}{% set ro = r.route %}<div class="owner">→ <span class="who">{{ ro.owner_lead or ro.owner }}</span>
+          {% if ro.notify_leads %}· notify {{ ro.notify_leads|join(", ") }}{% endif %}
+          <span class="src">({% if ro.source == "lead" %}✎ {{ ro.rule_id }}{% elif ro.source == "ai-suggested" %}AI suggestion – please confirm{% elif ro.source == "fallback" %}no rule matched{% else %}{{ ro.rule_id }}{% endif %})</span>
+          {% if ro.prefiltered %}<br><span class="pre">pre-filtered: {{ ro.reason }}</span>{% endif %}</div>{% endif %}</td>
     <td>{% if r.wg_link %}<a href="{{ r.wg_link }}">{{ r.wg_doc }}</a> <a class="muted" href="{{ r.wg_dl }}">[zip]</a>{% endif %}
         {% if r.wg_status %}<br><span class="st {{ r.wg_class }}">{{ r.wg_status }}</span>{% endif %}
         <span class="muted">{{ r.wg_meeting }}</span></td>

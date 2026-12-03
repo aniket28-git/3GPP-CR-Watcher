@@ -6,3 +6,4 @@ data/
 reports/
 demo/out/
 *.bak
+check_*.bat

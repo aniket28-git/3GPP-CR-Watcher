@@ -92,6 +92,15 @@ def search_crs(con: sqlite3.Connection, f: dict, page: int) -> tuple[list[dict],
             where.append("EXISTS (SELECT 1 FROM cr_tag t WHERE t.spec = cr.spec AND t.cr_no = cr.cr_no "
                          "AND t.rev = cr.rev AND t.kind = ? AND t.value = ?)")
             params += [kind, f[arg]]
+    # Phase 9 filters (owner as shown, incl. reassignments; pre-filtered and not restored)
+    if f.get("owner"):
+        where.append(f"EXISTS (SELECT 1 FROM cr_route rt WHERE rt.spec = cr.spec AND rt.cr_no = cr.cr_no "
+                     f"AND rt.rev = cr.rev AND {EFFECTIVE_OWNER_SQL} = ?)")
+        params.append(f["owner"])
+    if f.get("prefiltered") in ("yes", "no"):
+        cond = (f"EXISTS (SELECT 1 FROM cr_route rt WHERE rt.spec = cr.spec AND rt.cr_no = cr.cr_no "
+                f"AND rt.rev = cr.rev AND rt.prefiltered = 1) AND NOT {RESTORED_SQL}")
+        where.append(cond if f["prefiltered"] == "yes" else f"NOT ({cond})")
     if f.get("q"):
         like = f"%{f['q']}%"
         where.append("(title LIKE ? OR wi LIKE ? OR wg_doc LIKE ? OR tsg_doc LIKE ? OR wg_source LIKE ? OR cr_no = ?)")
@@ -143,3 +152,23 @@ def ai_for(con: sqlite3.Connection, spec: str, cr_no: str) -> dict:
     for r in con.execute("SELECT * FROM cr_override WHERE spec=? AND cr_no=? ORDER BY id", (spec, cr_no)):
         ov.setdefault(r["rev"], []).append(r)
     return {rev: effective(ai.get(rev), ov.get(rev, [])) for rev in set(ai) | set(ov)}
+
+
+# Owner as shown: the newest lead reassignment of this CR (any revision), else the rule result.
+EFFECTIVE_OWNER_SQL = ("COALESCE((SELECT o.new FROM cr_override o WHERE o.spec = cr.spec AND o.cr_no = cr.cr_no "
+                       "AND o.field = 'owner' ORDER BY o.id DESC LIMIT 1), rt.owner)")
+RESTORED_SQL = ("EXISTS (SELECT 1 FROM cr_override o WHERE o.spec = cr.spec AND o.cr_no = cr.cr_no "
+                "AND o.field = 'prefilter' AND o.new = 'restored')")
+
+
+def route_for(con: sqlite3.Connection, spec: str, cr_no: str, owners) -> dict:
+    """{rev: effective route view} for one CR (Phase 9)."""
+    from cr_watcher.routing import effective_route
+    ov = con.execute("SELECT * FROM cr_override WHERE spec=? AND cr_no=? ORDER BY id", (spec, cr_no)).fetchall()
+    return {r["rev"]: effective_route(r, ov, owners)
+            for r in con.execute("SELECT * FROM cr_route WHERE spec=? AND cr_no=?", (spec, cr_no))}
+
+
+def route_owners(con: sqlite3.Connection) -> list[str]:
+    return [r[0] for r in con.execute(
+        f"SELECT DISTINCT {EFFECTIVE_OWNER_SQL} FROM cr JOIN cr_route rt USING (spec, cr_no, rev) ORDER BY 1")]

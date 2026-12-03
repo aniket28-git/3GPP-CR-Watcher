@@ -8,6 +8,7 @@
     python -m cr_watcher retag      recompute generation/layer/feature tags (no network)
     python -m cr_watcher covers     Phase 7: read cover sheets of stored CRs that have none yet
     python -m cr_watcher summarize  Phase 8: AI summary + impact per layer for stored CRs
+    python -m cr_watcher route      Phase 9: route stored CRs to module leads, pre-filter
 
 Common options: --config FILE, --specs 24.501 38.331, --offline DIR, -v
 The real work lives in service.py, so the CLI and the web UI behave identically.
@@ -24,7 +25,7 @@ from cr_watcher.config import Config, load_config
 from cr_watcher.fetch import Fetcher, FetchResult
 from cr_watcher.report import write_digest
 from cr_watcher.service import (backfill, covers, fetch_specs, make_downloader, reparse_covers, retag,
-                                summarize_stored, weekly_run)
+                                route_stored, summarize_stored, weekly_run)
 from cr_watcher.store import Store
 
 log = logging.getLogger("cr_watcher")
@@ -98,6 +99,8 @@ def cmd_run(cfg: Config, fetcher: Fetcher, specs: list[str], digest: bool = True
         print(res.ai.summary_line)
         for p in res.ai.failed:
             print("  AI", p)
+    if res.routing:
+        print(res.routing.summary_line)
     for w in res.incomplete:
         print("WARNING", w)
     for e in res.errors:
@@ -160,6 +163,20 @@ def cmd_summarize(cfg: Config, specs: list[str] | None, limit: int, force: bool)
     return 1 if stats.off_reason else 0
 
 
+def cmd_route(cfg: Config, limit: int, no_ai: bool) -> int:
+    """Route stored CRs and print who gets what."""
+    stats = route_stored(cfg, limit=limit, use_ai=not no_ai)
+    print(stats.summary_line)
+    if stats.error:
+        return 1
+    with Store(cfg.db_path) as st:
+        rows = st.db.execute("SELECT owner, COUNT(*), SUM(prefiltered) FROM cr_route GROUP BY owner "
+                             "ORDER BY COUNT(*) DESC").fetchall()
+    for owner, n, pre in rows:
+        print(f"  {owner:<14} {n:>4} CRs  ({pre} pre-filtered)")
+    return 0
+
+
 def cmd_ui(cfg: Config, args: argparse.Namespace) -> int:
     # Imported here so the CLI still works if Flask is not installed.
     from cr_watcher.web.app import serve
@@ -200,6 +217,9 @@ def build_parser() -> argparse.ArgumentParser:
     sm = sub.add_parser("summarize", help="AI summary + impact per layer for stored CRs with a cover sheet")
     sm.add_argument("--limit", type=int, default=20, help="at most this many CRs (default 20)")
     sm.add_argument("--force", action="store_true", help="ask again even if a current AI result exists")
+    ro = sub.add_parser("route", help="route stored CRs (with a cover sheet) to module leads, pre-filter")
+    ro.add_argument("--limit", type=int, default=200, help="newest N CRs with a cover sheet (default 200)")
+    ro.add_argument("--no-ai", action="store_true", help="never ask the LLM for an owner suggestion")
     ui = sub.add_parser("ui", help="start the web UI in your browser")
     ui.add_argument("--host", default="127.0.0.1",
                     help="127.0.0.1 = only this laptop (default); 0.0.0.0 = reachable from the network")
@@ -209,7 +229,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-COMMANDS = {"fetch", "backfill", "run", "report", "ui", "retag", "covers", "summarize"}
+COMMANDS = {"fetch", "backfill", "run", "report", "ui", "retag", "covers", "summarize", "route"}
 
 
 def normalise_specs_arg(argv: list[str]) -> list[str]:
@@ -254,6 +274,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ui(cfg, args)
     if args.command == "retag":
         return cmd_retag(cfg)
+    if args.command == "route":
+        return cmd_route(cfg, args.limit, args.no_ai)
     if args.command == "summarize":
         return cmd_summarize(cfg, parse_specs(args.specs), args.limit, args.force)
     if args.command == "covers":

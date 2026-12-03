@@ -160,6 +160,40 @@ llm:
 
 Then open each CR in the web UI (`start_ui.bat` → Search CRs) and correct what you disagree with. If more than 4 of 20 need a correction, tune `team_profile` or `impact_rubric` in `config.yaml` and run `summarize` again: the changed prompt re-summarises automatically.
 
+## Owners, routing and pre-filter (Phase 9)
+
+Every changed CR gets **one owning module lead** and possibly other leads to notify. CRs that cannot concern the product are **pre-filtered**: they are shown dimmed with the reason, never hidden. Two files next to `config.yaml` drive this. Both are **placeholders**: replace the leads, emails and product facts with your team's real ones.
+
+* **`owners.yaml`** lists the modules (lead, work email, optional `about`), the routing rules and a fallback module. Rules are tried in this order:
+  1. clause rules (`spec` + `clauses: "5.3.5*"`, matched against the cover sheet's "Clauses affected");
+  2. feature rules (Phase 6 tags, e.g. `NTN`);
+  3. work-item rules (`wi: "NR_NTN*"`);
+  4. spec rules (`spec: "38.32?"`).
+
+  Within one kind, the first match in the file wins. Only the winning rule's `notify` list is used. If nothing matches, the LLM (when configured) suggests a module. The suggestion is marked as an "AI suggestion – please confirm"; otherwise the CR goes to the fallback.
+* **`product.yaml`** sets the generations the product has, a `features` map (`"Rel-19"`, `"undecided"` or `"no"`; only `no` pre-filters), and `prefilter` rules. Each rule has one condition (`category`, `ai_all_layers`, `generation` or `feature`) and a `reason`.
+
+Both files are validated. An unknown module, a bad email, a duplicate rule or a clause rule without a spec gives a clear error naming the rule. With a broken file, the run still finishes, routing is skipped, and the error shows in the log and on the Settings page.
+
+**In the UI:**
+* **CR page → "Owner and routing":** shows who and why (which rule). You can
+  * **Reassign** it to another module;
+  * **Confirm** an AI or fallback owner;
+  * **Restore** a pre-filtered CR with one click.
+
+  These are stored as overrides with your name and comment. They win on every later run and also for later revisions of the same CR.
+* **Settings → Routing:** both files, read-only, plus **"Test a CR"**. Enter a spec and CR number (or what-if clauses, features or work item) to see which rule fires, the full list of rules checked, and the pre-filter result.
+* **Search CRs:** filter by **Owner** (reassignments included) and **Pre-filtered**.
+
+**When it runs:** every `run` routes the week's new and revised CRs and **re-routes all CRs routed before**, so an edited `owners.yaml` takes effect on the next run. Manual reassignments are kept. To route CRs stored before Phase 9:
+
+```
+.venv\Scripts\python -m cr_watcher route                # 200 newest CRs with a cover sheet
+.venv\Scripts\python -m cr_watcher route --no-ai        # rules only, never ask the LLM
+```
+
+Done-check from the plan: on one week of live data, at least 85 % of CRs should reach the right lead without a manual reassignment. Count the reassigned ones on the CR pages, or with SQL: `SELECT COUNT(DISTINCT spec||cr_no) FROM cr_override WHERE field='owner'`.
+
 ## What each milestone looks like
 
 ### M1: `python -m cr_watcher fetch`
@@ -219,6 +253,7 @@ Digest: ...\reports\cr-digest-2026-12-02-run2.html
 | `python -m cr_watcher report [--run-id N]` | Re-render the digest of a past run (default: latest). |
 | `python -m cr_watcher ui [--demo] [--port N]` | Start the web UI (see above). |
 | `python -m cr_watcher retag` | Recompute generation, layer and feature tags for all stored CRs (no network). |
+| `python -m cr_watcher route [--limit N] [--no-ai]` | Phase 9: route stored CRs to module leads and pre-filter (default 200 newest with a cover sheet). |
 | `python -m cr_watcher summarize [--limit N] [--force]` | Phase 8: AI summary + impact per layer for stored CRs with a cover sheet (default 20, newest first). |
 | `python -m cr_watcher covers [--limit N] [--retry] [--reparse]` | Phase 7: read cover sheets of stored CRs that have none yet, newest first (default 50); `--reparse` re-reads stored ones from the cache. |
 
@@ -264,6 +299,8 @@ Paths are relative to `config.yaml`, so Task Scheduler can start the job from an
 ```
 cr-watcher/
   config.yaml
+  owners.yaml          # Phase 9: modules, leads, routing rules (placeholder)
+  product.yaml         # Phase 9: what the product supports, pre-filter rules (placeholder)
   cr_watcher/
     __main__.py        # `python -m cr_watcher` entry point
     main.py            # CLI: fetch, backfill, run, report, ui, retag, covers
@@ -271,11 +308,12 @@ cr-watcher/
     tags.py            # Phase 6: generation, layer and feature tags, bundles
     enrich.py          # Phase 7: TDoc download (portal redirect), cover-sheet parsing
     summarize.py       # Phase 8: LLM clients, prompt, JSON check, cache, overrides
+    routing.py         # Phase 9: owners.yaml / product.yaml, rules, pre-filter, AI owner suggestion
     web/               # Flask UI: app.py, jobs.py (background runs), queries.py, templates/, static/
     config.py          # (added) loads config.yaml
     fetch.py           # portal pages: retry, delay, proxy, cache, paging
     parse.py           # HTML grid -> CrRecord (columns found by header text)
-    store.py           # SQLite: cr, cr_event, run, cr_tag, cr_cover, cr_ai, cr_override
+    store.py           # SQLite: cr, cr_event, run, cr_tag, cr_cover, cr_ai, cr_override, cr_route
     diff.py            # new / revised / status_change
     report.py          # Jinja2 HTML digest
     templates/digest.html.j2
@@ -290,7 +328,7 @@ cr-watcher/
   data/                # cr.db, cache/, cr-watcher.log (created at runtime)
   reports/             # digests (created at runtime)
 ```
-`routing.py`, `notify.py` and the rest arrive in Phases 9–12.
+`notify.py`, `narrative.py` and `discussions.py` arrive in Phases 10–12.
 
 ### Database
 
@@ -320,6 +358,8 @@ Columns added beyond the plan: `wg_status`, `wg_meeting`, `wg_source`, `tsg_meet
 * **Slow**: about 60 pages × (download + 2 s delay). Only the weekly run pays this; same-day re-runs use the cache.
 * **"AI summaries: off - no API key"**: the environment variable named in `llm.api_key_env` is not set in this window. Run `setx`, then open a new Command Prompt (Task Scheduler picks it up after you log in again).
 * **"AI unavailable: HTTP 401/403"**: wrong key, or a gateway that needs another `endpoint`. **HTTP 429/529**: rate limit or overload; retried next run.
+* **"credit balance is too low"**: the Anthropic API needs prepaid credits (console.anthropic.com → Plans & Billing), separate from a Claude.ai subscription. On this or any other account-wide error (401, 403, billing, quota) the run stops asking after the first CR; the rest are asked next time.
+* **"Routing: skipped - owners.yaml: ..."**: fix the named entry; Settings → Routing shows the same message.
 * **Cover sheet `error: download failed`**: same network causes as above; the CR is retried on the next run, or run `covers`.
 * **Cover sheet `not available: legacy .doc ...`**: install LibreOffice (or set `soffice_path:`), then `covers --retry`.
 * Everything is logged to `data\cr-watcher.log`.

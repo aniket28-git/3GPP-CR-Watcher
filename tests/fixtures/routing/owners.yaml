@@ -1,0 +1,48 @@
+# owners.yaml - who owns which CRs (Phase 9).  PLACEHOLDER: replace the leads and
+# emails with your team's real ones. Checked on every run and on the Settings page.
+#
+# modules:  key -> lead (display name), email (work email), about (optional; helps the
+#           AI suggest an owner when no rule matches)
+# rules:    tried in this order, whatever their position in the file:
+#             1. rules with `clauses` (needs `spec`; clause numbers from the CR cover sheet)
+#             2. rules with `feature` (Phase 6 feature tags: NTN, IoT NTN, RedCap, ...)
+#             3. rules with `wi`      (work item code, wildcards allowed: "NR_NTN*")
+#             4. rules with only `spec` (wildcards allowed: "38.21?")
+#           Within one kind, the first match in the file wins. `notify` = other modules to
+#           tell (only the winning rule's list is used).
+# fallback: the module that gets a CR when nothing matches and the AI has no suggestion.
+#
+# After editing: the next run re-routes; a lead's manual reassignment is always kept.
+# Try a CR on the Settings page ("Test a CR") to see which rule fires.
+
+modules:
+  rrc_nr:  {lead: "[RRC NR lead]",  email: "rrc-nr.lead@example.com",  about: "NR RRC (38.331), NR stage 2 (38.300)"}
+  rrc_lte: {lead: "[RRC LTE lead]", email: "rrc-lte.lead@example.com", about: "LTE RRC (36.331), LTE stage 2 (36.300)"}
+  l2:      {lead: "[L2 lead]",      email: "l2.lead@example.com",      about: "MAC, RLC, PDCP for NR and LTE (38.321-323, 36.321-323)"}
+  phy:     {lead: "[PHY lead]",     email: "phy.lead@example.com",     about: "Physical layer procedures and measurements (38.21x, 36.21x)"}
+  nas:     {lead: "[NAS lead]",     email: "nas.lead@example.com",     about: "5GS and EPS NAS: 5GMM/5GSM, EMM/ESM (24.501, 24.301)"}
+  ntn:     {lead: "[NTN lead]",     email: "ntn.lead@example.com",     about: "Satellite access: NR NTN and IoT NTN, all layers"}
+  triage:  {lead: "[Triage owner]", email: "triage@example.com",       about: "Anything that does not fit elsewhere"}
+
+rules:
+  # 1. clause rules (most specific)
+  - {spec: "38.331", clauses: "5.3.5*", owner: rrc_nr}           # RRC reconfiguration
+  - {spec: "24.501", clauses: "5.5.1*", owner: nas}              # registration procedures
+  # 2. feature rules
+  - {feature: "NTN",     owner: ntn, notify: [rrc_nr, l2]}
+  - {feature: "IoT NTN", owner: ntn, notify: [rrc_lte, nas]}
+  # 3. work-item rules
+  - {wi: "NR_NTN*", owner: ntn}
+  # 4. spec rules
+  - {spec: "24.501", owner: nas}
+  - {spec: "24.301", owner: nas}
+  - {spec: "38.331", owner: rrc_nr}
+  - {spec: "38.300", owner: rrc_nr}
+  - {spec: "36.331", owner: rrc_lte}
+  - {spec: "36.300", owner: rrc_lte}
+  - {spec: "38.32?", owner: l2}
+  - {spec: "36.32?", owner: l2}
+  - {spec: "38.21?", owner: phy}
+  - {spec: "36.21?", owner: phy}
+
+fallback: {owner: triage}

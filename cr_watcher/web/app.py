@@ -31,7 +31,9 @@ from cr_watcher.config import DEFAULT_CONFIG, Config, load_config
 from cr_watcher.fetch import build_url
 from cr_watcher.report import CR_DETAILS, TDOC_DOWNLOAD, TDOC_VIEW, _status_class, build_context, render
 from cr_watcher.store import Store
-from cr_watcher.summarize import OVERRIDABLE, OVERRIDE_CHOICES, UE_LAYERS
+from cr_watcher.routing import (RoutingError, effective_route, fallback_route, load_owners, load_product,
+                                prefilter, route)
+from cr_watcher.summarize import OVERRIDABLE, OVERRIDE_CHOICES, UE_LAYERS, effective
 from cr_watcher.tags import GENERATIONS, LAYERS, TagRules
 from cr_watcher.web import queries as q
 from cr_watcher.web.jobs import Busy, JobManager
@@ -88,6 +90,13 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
 
     def db():
         return q.connect(state["cfg"].db_path)
+
+    def routing_files():
+        """(owners, product, error) - re-read on every request so edits show at once."""
+        try:
+            return load_owners(state["cfg"].owners_file), load_product(state["cfg"].product_file), ""
+        except RoutingError as exc:
+            return None, None, str(exc)
 
     # ---- dashboard -------------------------------------------------------------------
     @app.get("/")
@@ -155,7 +164,8 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
     @app.get("/crs")
     def crs():
         filters = {k: request.args.get(k, "").strip() for k in
-                   ("spec", "release", "category", "wg_status", "tsg_status", "q", "gen", "layer", "feature")}
+                   ("spec", "release", "category", "wg_status", "tsg_status", "q", "gen", "layer", "feature",
+                    "owner", "prefiltered")}
         page = max(request.args.get("page", 1, type=int), 1)
         con = db()
         try:
@@ -165,9 +175,13 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
             options["gen"] = [g for g in GENERATIONS if g in present_gen]
             options["layer"] = [x for x in LAYERS if x in present_layer]
             options["feature"] = q.tag_values(con, "feature")
+            options["owner"] = q.route_owners(con)
+            options["prefiltered"] = ["yes", "no"]
             tags = q.tags_for(con, [(r["spec"], r["cr_no"], r["rev"]) for r in rows])
+            owners = routing_files()[0]
             for r in rows:
                 r["tags"] = tags.get((r["spec"], r["cr_no"], r["rev"]), {"generation": [], "layer": [], "feature": []})
+                r["route"] = q.route_for(con, r["spec"], r["cr_no"], owners).get(r["rev"])
         finally:
             con.close()
         pages = max((total + q.PAGE_SIZE - 1) // q.PAGE_SIZE, 1)
@@ -182,6 +196,8 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
             revs, events = q.cr_history(con, spec, cr_no)
             covers = q.covers_for(con, spec, cr_no)      # Phase 7: {rev: cover sheet}
             ai = q.ai_for(con, spec, cr_no)              # Phase 8: {rev: AI view with overrides}
+            owners, _, routing_error = routing_files()
+            routes = q.route_for(con, spec, cr_no, owners)  # Phase 9: {rev: route view}
             related, tags = [], {"generation": [], "layer": [], "feature": []}
             if revs:
                 rules = TagRules(state["cfg"].tag_rules)
@@ -195,7 +211,8 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
                                related=related, tags=tags, covers=covers,
                                readable_revs=[rev for rev, c in covers.items() if c["readable"]],
                                ai=ai, layers=UE_LAYERS, choices=OVERRIDE_CHOICES, rubric=state["cfg"].impact_rubric,
-                               who=session.get("who", ""),
+                               who=session.get("who", ""), routes=routes, owners=owners,
+                               routing_error=routing_error,
                                portal_url=build_url(spec, state["cfg"].release_ids, 0))
 
     # ---- Phase 8: a lead corrects an AI value ----------------------------------------------------
@@ -226,6 +243,42 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
             st.add_override((spec, cr_no, rev), field, old, new, who, comment)
         session["who"] = who            # pre-fills the name next time (signed cookie)
         flash(f"Saved: {field} {old or '–'} → {new} by {who}.", "ok")
+        return back
+
+    # ---- Phase 9: reassign / confirm / restore ----------------------------------------------------
+    @app.post("/cr/<spec>/<cr_no>/<rev>/route")
+    def route_action(spec: str, cr_no: str, rev: str):
+        f = request.form
+        action = f.get("action", "")
+        who, comment = f.get("who", "").strip()[:60], f.get("comment", "").strip()[:500]
+        back = redirect(url_for("cr_detail", spec=spec, cr_no=cr_no) + "#routing")
+        if not who:
+            flash("Enter your name, so others know who changed the routing.", "warn")
+            return back
+        owners, _, err = routing_files()
+        con = db()
+        try:
+            view = q.route_for(con, spec, cr_no, owners).get(rev)
+        finally:
+            con.close()
+        if view is None:
+            abort(404)
+        key = (spec, cr_no, rev)
+        with Store(state["cfg"].db_path) as st:
+            if action in ("reassign", "confirm"):
+                new = view["owner"] if action == "confirm" else f.get("owner", "")
+                if owners is None or new not in owners.modules:
+                    flash(err or "Choose one of the modules from owners.yaml.", "warn")
+                    return back
+                st.add_override(key, "owner", view["owner"], new, who, comment)
+                flash(f"Owner: {owners.lead(view['owner'])} → {owners.lead(new)} ({who}). Kept on later runs and revisions.", "ok")
+            elif action in ("restore", "prefilter"):
+                st.add_override(key, "prefilter", "prefiltered" if action == "restore" else "restored",
+                                "restored" if action == "restore" else "prefiltered", who, comment)
+                flash("Restored: no longer pre-filtered." if action == "restore" else "Pre-filtered again.", "ok")
+            else:
+                abort(400)
+        session["who"] = who
         return back
 
     # ---- settings ------------------------------------------------------------------------------
@@ -283,7 +336,58 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         with open(cfg_path, encoding="utf-8") as fh:
             raw_now = yaml.safe_load(fh) or {}
         return render_template("settings.html", errors=errors, form=form, cfg_path=cfg_path,
-                               all_cats=VALID_CATS, raw_output_dir=raw_now.get("output_dir", "reports/"))
+                               all_cats=VALID_CATS, raw_output_dir=raw_now.get("output_dir", "reports/"),
+                               **routing_panel())
+
+    def routing_panel() -> dict:
+        """Phase 9 part of the Settings page: both files read-only plus the 'Test a CR' box."""
+        cfg = state["cfg"]
+        owners, product, err = routing_files()
+        texts = {}
+        for name, path in (("owners", cfg.owners_file), ("product", cfg.product_file)):
+            texts[name] = (str(path), path.read_text(encoding="utf-8") if path.exists() else "(file not found)")
+        t = {k: request.args.get(f"t_{k}", "").strip() for k in ("spec", "cr", "rev", "clauses", "features", "wi")}
+        test = None
+        if (t["spec"] or t["cr"]) and owners:
+            test = test_route(owners, product, t)
+        return {"routing_files": texts, "routing_error": err, "t": t, "test": test}
+
+    def test_route(owners, product, t: dict) -> dict:
+        """Run the rules on a stored CR (spec + CR number) and/or typed-in values."""
+        from cr_watcher.report import cover_view
+        cr = {"spec": t["spec"], "cr_no": t["cr"] or "?", "rev": t["rev"] or "-", "category": "", "title": "", "wi": t["wi"]}
+        tags = {"generation": [], "layer": [], "feature": []}
+        cover, ai_view, found = {}, None, False
+        if t["spec"] and t["cr"]:
+            con = db()
+            try:
+                row = con.execute("SELECT * FROM cr WHERE spec=? AND cr_no=? " + ("AND rev=? " if t["rev"] else "") +
+                                  "ORDER BY CASE WHEN rev = '-' THEN -1 ELSE CAST(rev AS INTEGER) END DESC LIMIT 1", (t["spec"], t["cr"], *([t["rev"]] if t["rev"] else []))).fetchone()
+                if row:
+                    found, cr = True, dict(row)
+                    key = (cr["spec"], cr["cr_no"], cr["rev"])
+                    tags = q.tags_for(con, [key]).get(key, tags)
+                    cv = con.execute("SELECT * FROM cr_cover WHERE spec=? AND cr_no=? AND rev=?", key).fetchone()
+                    cover = cover_view(cv) or {}
+                    ai_row = con.execute("SELECT * FROM cr_ai WHERE spec=? AND cr_no=? AND rev=?", key).fetchone()
+                    ov = con.execute("SELECT * FROM cr_override WHERE spec=? AND cr_no=? AND rev=?", key).fetchall()
+                    ai_view = effective(ai_row, ov)
+            finally:
+                con.close()
+        # typed-in values replace the stored ones ("what if this CR touched clause 5.3.5.3?")
+        if t["clauses"]:
+            cover = {**cover, "clauses": t["clauses"]}
+        if t["features"]:
+            tags = {**tags, "feature": [x.strip() for x in t["features"].split(",") if x.strip()]}
+        if t["wi"]:
+            cr["wi"] = t["wi"]
+        r = route(owners, cr, tags, cover)
+        trace = r.trace if r else [f"{rule.rule_id}: no" for rule in owners.rules]
+        r = r or fallback_route(owners)
+        pre, why = prefilter(product, cr, tags, ai_view)
+        return {"found": found, "cr": cr, "clauses": (cover or {}).get("clauses", ""), "features": tags.get("feature", []),
+                "owner": r.owner, "owner_lead": owners.lead(r.owner), "notify": [owners.lead(n) for n in r.notify],
+                "rule_id": r.rule_id, "source": r.source, "trace": trace, "prefiltered": pre, "reason": why}
 
     @app.errorhandler(404)
     def not_found(_):

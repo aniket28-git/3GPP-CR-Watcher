@@ -43,6 +43,9 @@ class Config:
     llm: dict = field(default_factory=dict)
     team_profile: str = ""
     impact_rubric: dict = field(default_factory=dict)
+    # Phase 9: routing files (relative paths are next to config.yaml)
+    owners_file: Path = Path("owners.yaml")
+    product_file: Path = Path("product.yaml")
 
     @property
     def release_ids(self) -> list[int]:
@@ -89,4 +92,6 @@ def load_config(path: str | Path | None = None) -> Config:
         llm=dict(raw.get("llm") or {}),
         team_profile=str(raw.get("team_profile") or "").strip(),
         impact_rubric=dict(raw.get("impact_rubric") or {}),
+        owners_file=rel(raw.get("owners_file"), "owners.yaml"),
+        product_file=rel(raw.get("product_file"), "product.yaml"),
     )
