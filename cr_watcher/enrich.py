@@ -96,6 +96,12 @@ class CoverSheet:
     def status(self) -> str:
         return OK if (self.reason and self.summary) else PARTIAL
 
+    def missing_note(self) -> str:
+        """Which main fields are empty, for the digest's problem box."""
+        empty = [n for n, v in (("reason", self.reason), ("summary", self.summary),
+                                ("consequences", self.consequences)) if not v]
+        return (", ".join(empty) + " left empty on the cover sheet by the author") if empty else "complete"
+
     def other_specs_json(self) -> str:
         # asdict() turns a dataclass into a plain dict, so json can serialise it.
         return json.dumps([asdict(o) for o in self.other_specs], ensure_ascii=False)
@@ -136,6 +142,18 @@ class TDocDownloader:
         resp.raise_for_status()
         return resp
 
+    def _get_first(self, urls: list[str]) -> bytes:
+        """Body of the first URL that answers; re-raises the last error if none does."""
+        last: Exception | None = None
+        for url in urls:
+            try:
+                return self._get(url).content
+            except requests.HTTPError as exc:
+                last = exc
+                log.info("%s failed (%s), trying the next spelling", url, exc)
+        assert last is not None
+        raise last
+
     def get_zip(self, tdoc: str) -> bytes:
         if not tdoc:
             raise CoverError(NO_WG_TDOC, NOT_AVAILABLE)
@@ -160,7 +178,7 @@ class TDocDownloader:
                 url = m.group(1)
                 if not ALLOWED_HOSTS.match(url):
                     raise CoverError(f"portal redirected {tdoc} to an unexpected host: {url}")
-                body = self._get(url).content
+                body = self._get_first(redirect_candidates(url))
         except requests.RequestException as exc:
             raise CoverError(f"download failed: {type(exc).__name__}: {exc}") from exc
         if body[:2] != b"PK":                           # zip files start with the bytes "PK"
@@ -168,6 +186,19 @@ class TDocDownloader:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         cached.write_bytes(body)
         return body
+
+
+def redirect_candidates(url: str) -> list[str]:
+    """URLs to try for one redirect target.
+
+    Seen 3 Dec 2026: the portal sent C1-266608 to ".../Docs/C1-266608+.zip" and the
+    3GPP server answered 403. A raw '+' in a path is refused by some IIS setups, so
+    we also try it percent-encoded (%2B) and, last, without the '+'.
+    """
+    if "+" not in url:
+        return [url]
+    head, _, name = url.rpartition("/")
+    return [url, f"{head}/{name.replace('+', '%2B')}", f"{head}/{name.replace('+', '')}"]
 
 
 def redirect_target(html: str) -> Optional[str]:
@@ -292,6 +323,8 @@ OTHER_SPEC_KINDS = ("other core specifications", "test specifications", "o&m spe
 PLACEHOLDER_REF = re.compile(r"^(TS/TR)?[\s.…]*(CR)?[\s.…]*$", re.I)
 IMPACT_HEADING = re.compile(r"^\s*(isolated\s+)?impact\s+(analysis|assessment)\b", re.I)
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# Seen 3 Dec 2026 (C1-266671): a "docx" that is really a NASCA DRM container.
+DRM_MARKER = b"<## NASCA DRM"
 
 
 # Row labels that only the CR cover table has; used to find it.
@@ -323,6 +356,9 @@ def parse_cover(docx_bytes: bytes) -> CoverSheet:
         import docx  # python-docx
     except ImportError as exc:  # pragma: no cover - requirements.txt installs it
         raise CoverError("python-docx is not installed (run setup.bat)") from exc
+    if docx_bytes.startswith(DRM_MARKER):
+        raise CoverError("the uploaded Word file is DRM-encrypted (NASCA) by the author's company - "
+                         "no tool can read it; open the TDoc from the portal", NOT_AVAILABLE)
     try:
         document = docx.Document(io.BytesIO(docx_bytes))
     except Exception as exc:  # noqa: BLE001 - python-docx raises many types for bad files
@@ -335,10 +371,20 @@ def parse_cover(docx_bytes: bytes) -> CoverSheet:
 
     cover = CoverSheet()
     fields: dict[str, list[str]] = {}
-    for tr in tbl.findall(W + "tr"):            # direct rows only, not rows of nested tables
-        cells = [_cell_lines(tc) for tc in tr.findall(W + "tc")]
+    # Rows as lists of cell lines, empty rows dropped. Direct rows only: findall() does
+    # not descend into nested tables (iter() would).
+    rows = [[_cell_lines(tc) for tc in tr.findall(W + "tc")] for tr in tbl.findall(W + "tr")]
+    rows = [r for r in rows if any(_clean(c) for c in r)]
+    for idx, cells in enumerate(rows):
         texts = [_clean(c) for c in cells]
-        if not any(texts):
+
+        # Some forms lose the "Reason for change:" label cell (seen in CT1 CRs C1-266667,
+        # C1-266184): an unlabelled row just above "Summary of change" is the reason.
+        nxt = rows[idx + 1] if idx + 1 < len(rows) else None
+        if (not texts[0] and nxt and _label(_clean(nxt[0])) == "summary of change"
+                and "reason" not in fields and any(texts[1:])
+                and not any(t.startswith("Use one of the following") for t in texts)):
+            fields["reason"] = [line for c in cells[1:] for line in c]
             continue
 
         # "Date:" sits mid-row ("Work item code: | ... | Date: | 2025-11-21")
@@ -444,7 +490,7 @@ def enrich(store, cfg: Config, keys: list[tuple[str, str, str]], downloader: TDo
                 stats.ok += 1
             else:
                 stats.partial += 1
-                stats.problems.append(f"{label}: partial - reason or summary empty on the cover sheet")
+                stats.problems.append(f"{label}: partial - {cover.missing_note()}")
         except CoverError as exc:
             store.save_cover(key, cr["wg_doc"], exc.status, error=str(exc))
             stats.problems.append(f"{label}: {exc.status} - {exc}")

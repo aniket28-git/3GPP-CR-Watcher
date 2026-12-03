@@ -109,7 +109,10 @@ To fill in cover sheets for CRs stored **before** Phase 7 (newest first, about 2
 .venv\Scripts\python -m cr_watcher covers --limit 300     # more
 .venv\Scripts\python -m cr_watcher --specs 38.331 covers  # one spec
 .venv\Scripts\python -m cr_watcher covers --retry         # also retry 'not available' (e.g. after installing LibreOffice)
+.venv\Scripts\python -m cr_watcher covers --reparse       # re-read stored ones from the cache after a parser fix (no network)
 ```
+
+First live check (3 Dec 2026, 100 newest CRs): 91 read fully. Of the other nine, five were forms the author left blank (stored as `partial`), one was a DRM-encrypted upload (`not available`), two had lost their "Reason for change:" label cell (now handled), and one FTP file name contained a `+` that the server refused (the tool now also tries `%2B` and the name without `+`).
 
 Set `enrich_covers: false` in `config.yaml` to switch the step off.
 
@@ -172,7 +175,7 @@ Digest: ...\reports\cr-digest-2026-12-02-run2.html
 | `python -m cr_watcher report [--run-id N]` | Re-render the digest of a past run (default: latest). |
 | `python -m cr_watcher ui [--demo] [--port N]` | Start the web UI (see above). |
 | `python -m cr_watcher retag` | Recompute generation, layer and feature tags for all stored CRs (no network). |
-| `python -m cr_watcher covers [--limit N] [--retry]` | Phase 7: read cover sheets of stored CRs that have none yet, newest first (default 50). |
+| `python -m cr_watcher covers [--limit N] [--retry] [--reparse]` | Phase 7: read cover sheets of stored CRs that have none yet, newest first (default 50); `--reparse` re-reads stored ones from the cache. |
 
 Options before the command: `--config FILE`, `--specs 24.501 38.331` (override the list), `--offline DIR` (read saved pages), `-v` (debug log).
 Exit codes: `0` OK, `2` one or more specs failed (still writes the digest for the rest), `1` usage problem.

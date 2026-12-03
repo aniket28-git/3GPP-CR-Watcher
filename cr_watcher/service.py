@@ -200,3 +200,17 @@ def covers(cfg: Config, downloader: TDocDownloader, specs: Optional[list[str]] =
     with Store(cfg.db_path) as st:
         keys = [tuple(r) for r in st.db.execute(sql, args).fetchall()]
         return enrich(st, cfg, keys, downloader, progress=progress, force=retry)
+
+
+def reparse_covers(cfg: Config, progress: Progress = _noop) -> EnrichStats:
+    """Re-read every stored cover sheet from the TDoc cache (no network).
+
+    Run after the parser improves: `python -m cr_watcher covers --reparse`.
+    CRs whose zip is not in data/cache/tdocs are left as they are.
+    """
+    cache = cfg.cache_dir / "tdocs"
+    with Store(cfg.db_path) as st:
+        keys = [k for k, row in st.covers_by_key().items()
+                if row["wg_doc"] and (cache / f"{row['wg_doc']}.zip").exists()]
+        # offline_dirs=[] means "offline": only the cache is used, nothing is downloaded.
+        return enrich(st, cfg, keys, TDocDownloader(cfg, offline_dirs=[]), progress=progress, force=True)
