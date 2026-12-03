@@ -133,6 +133,9 @@ def _high_block(it: QueueItem, links: Links) -> str:
         p = it.state["previous"]
         note = (f'<br><span style="color:#92400e">Reopened: rev {E(p["rev"])} was decided '
                 f'&ldquo;{E(p["decision"])}&rdquo; by {E(p["decided_by"])}; this is a new revision.</span>')
+    disc = getattr(it, "discussion", "")          # Phase 12: one line of "who said what"
+    if disc:
+        note += f'<br><span style="color:#0f172a"><strong>Discussion:</strong> {E(disc)}</span>'
     return (f'<div style="border-top:1px solid #edf0f4;padding:12px 0;font-size:13.5px;line-height:1.5">'
             f'{chip(it.level)} <strong>{E(it.label)}</strong> · {E(_tags_line(it))}<br>{E(it.cr["title"])}'
             f'{note}<br><span style="color:#475569">{E(summary)}'
@@ -335,6 +338,10 @@ def notify_run(store, cfg, run_id: Optional[int], new_keys: list, smtp_factory=N
     now = now or datetime.now(timezone.utc)
     run_date = now.astimezone().strftime("%d %b %Y")
     items = collect(store, owners)
+    from cr_watcher.discussions import discussion_view, headline
+    disc = {(r["spec"], r["cr_no"], r["rev"]): r for r in store.db.execute("SELECT * FROM cr_discussion")}
+    for it in items:                              # attach the Phase 12 one-liner (High CRs show it)
+        it.discussion = headline(discussion_view(disc.get(it.key)))
     new = set(map(tuple, new_keys))
     sent: list[Mail] = []
 

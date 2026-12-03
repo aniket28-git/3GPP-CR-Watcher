@@ -1,0 +1,179 @@
+Phase 12 spike, 2026-12-04 00:39
+
+== RAN2#136 (via R2-2609555)
+   meeting folder: https://www.3gpp.org/ftp/tsg_ran/WG2_RL2/TSGR2_136/
+   [0] /: 9 entries
+        dir  Agenda
+        dir  Docs
+        dir  Inbox
+        dir  Invitation
+        dir  LSin
+        dir  LSout
+        dir  Report
+        dir  Tdoclist
+        dir  Welcome
+   [1] Agenda/: 7 entries
+        file Agenda/agenda.csv
+        file Agenda/R2_136_Agenda_v00.zip
+        file Agenda/R2_136_Agenda_v01.docx
+        file Agenda/R2_136_Agenda_v02.docx
+        file Agenda/R2_136_Schedule_v00.docx
+        file Agenda/R2_136_Schedule_v01.docx
+        file Agenda/R2_136_Schedule_v02.docx
+   [1] Inbox/: 2 entries
+        dir  Inbox/Chairs_Notes
+        dir  Inbox/Drafts
+   [1] Invitation/: 1 entries
+        file Invitation/3GPP WG Meetings 2026 Calgary Invite Letter - Final1.pdf
+   [1] Report/: 6 entries
+        file Report/Skeleton_Report_v00.zip
+        file Report/Skeleton_Report_v01.zip
+        file Report/Skeleton_Report_v02.zip
+        file Report/Skeleton_Report_v03.zip
+        file Report/Skeleton_Report_v04.zip
+        file Report/Skeleton_Report_v05.zip
+   [1] Tdoclist/: 2 entries
+        file Tdoclist/TDoc_List_Meeting_2026-11-13-1800.xlsx
+        file Tdoclist/TDoc_List_Meeting_RAN2#136.xlsx
+   [1] Welcome/: 2 entries
+        file Welcome/3GPP WGs Calgary Welcome Slides.zip
+        file Welcome/3GPP WGs_Calgary Arrival Guide.zip
+   [2] Inbox/Chairs_Notes/: 7 entries
+        file Inbox/Chairs_Notes/R2-136_NR-NTN_IoT-NTN_session_report_EOM.docx
+        file Inbox/Chairs_Notes/R2_136 Session on XR notes (Dawid)_EOM_cl.docx
+        file Inbox/Chairs_Notes/R2_136 Session report (Erlin) 2026-11-20 1100.docx
+        file Inbox/Chairs_Notes/R2_136-Pos-Relay-AIoT-20261119-1630.docx
+        file Inbox/Chairs_Notes/R2_136_Maint_SONMDT_Mattias_20261119_1600.docx
+        file Inbox/Chairs_Notes/R2_136_R18R19R20 MOB_R19 NES_R20 AIML-MOB_Session (Kyeongin)_EoM.docx
+        file Inbox/Chairs_Notes/RAN2_ChairNotes_11_20_26-final_clean.docx
+   [2] Inbox/Drafts/: 35 entries
+        dir  Inbox/Drafts/[AT136][003][6G INACTIVE] LS to SA2 and RAN3 (ZTE)
+        dir  Inbox/Drafts/[AT136][004][6G RRC modeling] offline on way forward (Samsung)
+        dir  Inbox/Drafts/[AT136][007][6G UP] QoS (Interdigitial)
+        dir  Inbox/Drafts/[AT136][010][6G UP] CB-PUSCH details (Ericsson)
+        dir  Inbox/Drafts/[AT136][011][6G UP] BIR TP (Samsung)
+        dir  Inbox/Drafts/[AT136][012][TEI20] MBSFN CR (Astrum)
+        dir  Inbox/Drafts/[AT136][08][6G UP] UP upper functionality (Nokia)
+        dir  Inbox/Drafts/[AT136][101][MOB] (vivo)
+        dir  Inbox/Drafts/[AT136][102][MOB] (Google)
+        dir  Inbox/Drafts/[AT136][103][MOB] (NEC)
+        dir  Inbox/Drafts/[AT136][104][AI-MOB] (OPPO)
+        dir  Inbox/Drafts/[AT136][105][AI-MOB] (Ericsson)
+        dir  Inbox/Drafts/[AT136][106][AI-MOB] (Samsung)
+        dir  Inbox/Drafts/[AT136][201][LPWUS] on the issue raised by SA2 LS (Ericsson)
+        dir  Inbox/Drafts/[AT136][202][AI PHY] PRS Processing Window Capability for AIML (Ericsson)
+        dir  Inbox/Drafts/[AT136][203][NR_Others] Reply LS on  UE capability for US Upper C-band (n77 3980–4140 MHz) (Apple)
+        dir  Inbox/Drafts/[AT136][204][AI PHY] Correction of an unclear reference (Nokia)
+        dir  Inbox/Drafts/[AT136][205][AI PHY] LS on NW data collection (Huawei)
+        dir  Inbox/Drafts/[AT136][206][AI PHY] Correction on missed RRC processing latency of RRCResume with applicability reporting (Apple)
+        dir  Inbox/Drafts/[AT136][301][R20 IoT NTN] MAC open issues (vivo)
+        dir  Inbox/Drafts/[AT136][302][R20 NTN DLP] MIB barring (Samsung)
+        dir  Inbox/Drafts/[AT136][401][AIoT] Intermediate result reporting (vivo)
+        dir  Inbox/Drafts/[AT136][403][AIoT] DO-A for T2 (Qualcomm)
+        dir  Inbox/Drafts/[AT136][404][AIoT] CR on access procedure (NEC)
+        dir  Inbox/Drafts/[AT136][405][AIoT] Note on retransmission of Msg2 (Lenovo)
+        dir  Inbox/Drafts/[AT136][406][TEI20] MAC CR on MANET (ZTE)
+        dir  Inbox/Drafts/[AT136][601][Maint] Correction to SI Update (vivo)
+        dir  Inbox/Drafts/[AT136][602][Maint] Correction to MT-SDT and BFR enhancements (Huawei)
+        dir  Inbox/Drafts/[AT136][xxx] 6G NTN offline
+        dir  Inbox/Drafts/[AT136][xxx] 6G RRC structure offlline (Huawei)
+        dir  Inbox/Drafts/[AT136][xxx] CA offline
+        dir  Inbox/Drafts/[AT136][xxx] ISAC pre-meeting offline
+        dir  Inbox/Drafts/[AT136][xxx]Measurement offline
+        dir  Inbox/Drafts/[AT136][xxx][6G AIML] (OPPO) offline
+        dir  Inbox/Drafts/[AT136][xxx][6G Mobility] Pre-meeting offline (Nokia)
+   saved Skeleton_Report_v05.zip (140173 bytes)
+   saved TDoc_List_Meeting_2026-11-13-1800.xlsx (305157 bytes)
+   saved TDoc_List_Meeting_RAN2#136.xlsx (304334 bytes)
+   saved R2_136 Session on XR notes (Dawid)_EOM_cl.docx (72903 bytes)
+   saved R2_136-Pos-Relay-AIoT-20261119-1630.docx (121631 bytes)
+   saved R2_136_Maint_SONMDT_Mattias_20261119_1600.docx (78859 bytes)
+   saved R2_136_R18R19R20 MOB_R19 NES_R20 AIML-MOB_Session (Kyeongin)_EoM.docx (352031 bytes)
+   saved RAN2_ChairNotes_11_20_26-final_clean.docx (407111 bytes)
+
+== CT1#164 (via C1-266796)
+   meeting folder: https://www.3gpp.org/ftp/tsg_ct/WG1_mm-cc-sm_ex-CN1/TSGC1_164_Calgary/
+   [0] /: 7 entries
+        dir  Agenda
+        dir  Docs
+        dir  Inbox
+        dir  Invitation
+        dir  Report
+        dir  Templates
+        file Readme_CT1#164.pptx
+   [1] Agenda/: 1 entries
+        file Agenda/agenda.csv
+   [1] Inbox/: 1 entries
+        dir  Inbox/Drafts
+   [1] Invitation/: 2 entries
+        file Invitation/3GPP WG Meetings 2026 Calgary Invite Letter - Final1.pdf
+        file Invitation/3GPP WGs Calgary - Welcome Slides.pdf
+   [1] Report/: 1 entries
+        file Report/Draft_CT1_164_meeting_report_v100.zip
+   [1] Templates/: 7 entries
+        file Templates/3GPP_TS-TR_Template.zip
+        file Templates/CR_template_CT1_164.zip
+        file Templates/LS-Template-130_CT1_164.zip
+        file Templates/Pseudo-CR-template_CT1_164.zip
+        file Templates/Spec_Submit_Template_CT_114.zip
+        file Templates/Tdoc_Template_CT1_164.zip
+        file Templates/WID_template_CT1_164.zip
+   [2] Inbox/Drafts/: 57 entries
+        file Inbox/Drafts/24804-030.zip
+        file Inbox/Drafts/C1-266787-v2.zip
+        file Inbox/Drafts/C1-266787-v3.zip
+        file Inbox/Drafts/C1-266787.zip
+        file Inbox/Drafts/C1-266788-v2.zip
+        file Inbox/Drafts/C1-266788-v3.zip
+        file Inbox/Drafts/C1-266788.zip
+        file Inbox/Drafts/C1-266789.zip
+        file Inbox/Drafts/C1-266790.zip
+        file Inbox/Drafts/CP-263127-v2.zip
+        file Inbox/Drafts/CP-263127_v3.zip
+        file Inbox/Drafts/CP-263128-v2.zip
+        file Inbox/Drafts/CP-263128_v3.zip
+        file Inbox/Drafts/CP-263129_v3.zip
+        file Inbox/Drafts/draft 24861-040_rm.docx
+        file Inbox/Drafts/draft C1-266789 Update of info and externalDocs fields 24.559 rel-20-r0.docx
+        file Inbox/Drafts/draft C1-266789 Update of info and externalDocs fields 24.559 rel-20-r1.docx
+        file Inbox/Drafts/draft C1-266790 Update of info and externalDocs fields 24.560 rel-20-r0.docx
+        file Inbox/Drafts/draft-23371-020.zip
+        file Inbox/Drafts/draft-24230-040-rm-r0.docx
+        file Inbox/Drafts/draft-24550-j40-v2.zip
+        file Inbox/Drafts/draft-24550-j40.zip
+        file Inbox/Drafts/draft-24550-k20-v2.zip
+        file Inbox/Drafts/draft-24550-k20.zip
+        file Inbox/Drafts/draft-24559-j50.zip
+        file Inbox/Drafts/draft-24559-k00.zip
+        file Inbox/Drafts/draft-24560-k20.zip
+        file Inbox/Drafts/draft-24860-050-rm.docx
+        file Inbox/Drafts/draft-24860-050-rm_v1.docx
+        file Inbox/Drafts/draft-24cde-010.zip
+        file Inbox/Drafts/Draft-Presentation-sheet-AmbientIoT_Ph2-CT.docx
+        file Inbox/Drafts/draftv2_Presentation_TR24.804_to_TSG.docx
+        file Inbox/Drafts/draft_24558-ib0.zip
+        file Inbox/Drafts/draft_24558-j60.zip
+        file Inbox/Drafts/draft_24558-k10.zip
+        file Inbox/Drafts/draft_24804-030.docx
+        file Inbox/Drafts/draft_24862-030.docx
+        file Inbox/Drafts/draft_CP-263127.zip
+        file Inbox/Drafts/draft_CP-263128.zip
+        file Inbox/Drafts/draft_CP-263129.zip
+        file Inbox/Drafts/draft_Presentation_TR24.804_to_TSG.docx
+        file Inbox/Drafts/fina-24230-040.zip
+        file Inbox/Drafts/final-23371-020.zip
+        file Inbox/Drafts/final-24cde-010.zip
+        file Inbox/Drafts/Presentation-sheet-5GSAT_Ph4-CT-draft-v1.docx
+        file Inbox/Drafts/Presentation-sheet-5GSAT_Ph4-CT-final.docx
+        file Inbox/Drafts/Presentation-sheet-AmbientIoT_Ph2-CT.docx
+        file Inbox/Drafts/Presentation-sheet-FS_PEER_CT-final.docx
+        file Inbox/Drafts/stable-24550-j40.zip
+        file Inbox/Drafts/stable-24550-k20.zip
+        file Inbox/Drafts/Stable-24558-ib0.zip
+        file Inbox/Drafts/Stable-24558-j60.zip
+        file Inbox/Drafts/Stable-24558-k10.zip
+        file Inbox/Drafts/stable-24559-j50.zip
+        file Inbox/Drafts/stable-24559-k00.zip
+        file Inbox/Drafts/stable-24560-k20.zip
+        file Inbox/Drafts/Stable-24862-030.zip
+   saved Draft_CT1_164_meeting_report_v100.zip (331416 bytes)

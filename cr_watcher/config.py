@@ -48,6 +48,8 @@ class Config:
     product_file: Path = Path("product.yaml")
     # Phase 10: lead emails (mode preview|smtp, SMTP settings, links or reply mode, reminders)
     mail: dict = field(default_factory=dict)
+    # Phase 12: read chair notes / meeting reports for new CRs (one meeting folder per WG meeting)
+    discussions: bool = True
 
     def mail_opt(self, key: str, default=None):
         """One mail: setting with its default (keeps the defaults in one place)."""
@@ -112,4 +114,5 @@ def load_config(path: str | Path | None = None) -> Config:
         owners_file=rel(raw.get("owners_file"), "owners.yaml"),
         product_file=rel(raw.get("product_file"), "product.yaml"),
         mail=dict(raw.get("mail") or {}),
+        discussions=bool(raw.get("discussions", True)),
     )
