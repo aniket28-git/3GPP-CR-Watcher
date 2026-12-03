@@ -10,6 +10,10 @@ The zips were downloaded on 3 Dec 2026 by tools/spike_coversheets.py:
     legacy_doc_R1-2509715.zip          the R1 CR saved as a legacy .doc (by LibreOffice), since
                                        none of the 16 TDocs in the spike held a real .doc
     redirect_*.html                    the portal's JavaScript redirect pages
+Added after the first live check of 100 CRs (3 Dec 2026):
+    C1-266667   24.301 CR 4759 rev 1   form lost its "Reason for change:" label cell
+    C1-266675   24.501 CR 7296 rev 1   author left reason/summary/consequences blank
+    C1-266671   24.501 CR 7274 rev 1   .docx is a NASCA DRM container (unreadable)
 """
 
 import io
@@ -339,3 +343,66 @@ def test_detail_page_falls_back_to_older_revision(cfg):
     app.testing = True
     html = app.test_client().get(f"/cr/38.331/{keys[0][1]}", base_url="http://127.0.0.1:8765").get_data(as_text=True)
     assert "Rev 1 has no WG TDoc" in html and "V2X over Uu" in html
+
+
+# ---- cases found in the first live check (100 newest CRs, 3 Dec 2026) ---------------------
+
+def test_reason_without_label_cell():
+    c = cover_of("C1-266667")
+    assert c.status == en.OK
+    assert c.reason.startswith("According to clauses 5.6.1.4.2 and 5.6.1.4.3")
+    assert c.summary.startswith("Add a note explaining")
+    assert c.clauses == "5.6.1.5"
+
+
+def test_blank_form_is_partial_with_clear_note():
+    c = cover_of("C1-266675")
+    assert c.status == en.PARTIAL
+    assert c.cover_date == "2026-11-20"
+    assert c.missing_note() == "reason, summary, consequences left empty on the cover sheet by the author"
+    # all three "other specs" rows exist but nothing is ticked
+    assert [o.affected for o in c.other_specs] == [None, None, None]
+
+
+def test_drm_encrypted_upload_is_not_available():
+    with pytest.raises(en.CoverError) as e:
+        cover_of("C1-266671")
+    assert e.value.status == en.NOT_AVAILABLE and "DRM" in str(e.value)
+
+
+def test_plus_in_ftp_name_tries_other_spellings(cfg):
+    """Portal sent C1-266608 to '...C1-266608+.zip', which the server refused (403)."""
+    assert en.redirect_candidates("https://www.3gpp.org/ftp/a+b/Docs/C1-1+.zip") == [
+        "https://www.3gpp.org/ftp/a+b/Docs/C1-1+.zip",
+        "https://www.3gpp.org/ftp/a+b/Docs/C1-1%2B.zip",
+        "https://www.3gpp.org/ftp/a+b/Docs/C1-1.zip"]
+
+    class Plus(FakeSession):
+        def get(self, url, timeout=None):
+            self.urls.append(url)
+            if "DownloadTDoc.aspx" in url:
+                return FakeResponse(b"<script>window.location.href='https://www.3gpp.org/ftp/D/C1-1+.zip';</script>")
+            if url.endswith("%2B.zip"):
+                return FakeResponse(zip_bytes("C1-257789"))
+            r = FakeResponse(b"")
+            r.raise_for_status = lambda: (_ for _ in ()).throw(requests.HTTPError("403 Forbidden"))
+            return r
+    s = Plus()
+    assert en.TDocDownloader(cfg, session=s).get_zip("C1-1")[:2] == b"PK"
+    assert s.urls[-2:] == ["https://www.3gpp.org/ftp/D/C1-1+.zip", "https://www.3gpp.org/ftp/D/C1-1%2B.zip"]
+
+
+def test_reparse_uses_cache_only(cfg):
+    from cr_watcher.service import reparse_covers
+    keys = store_with_crs(cfg, ["C1-266667", "R2-NOCACHE"])
+    (cfg.cache_dir / "tdocs").mkdir(parents=True)
+    (cfg.cache_dir / "tdocs" / "C1-266667.zip").write_bytes(zip_bytes("C1-266667"))
+    with Store(cfg.db_path) as st:     # as stored by the old parser
+        st.save_cover(keys[0], "C1-266667", "partial", cover=en.CoverSheet(summary="x"))
+        st.save_cover(keys[1], "R2-NOCACHE", "error", error="old")
+    stats = reparse_covers(cfg)
+    with Store(cfg.db_path) as st:
+        rows = st.covers_by_key()
+    assert stats.ok == 1 and stats.attempted == 1
+    assert rows[keys[0]]["status"] == "ok" and rows[keys[0]]["reason"].startswith("According to")
+    assert rows[keys[1]]["error"] == "old"            # no cached zip: left alone

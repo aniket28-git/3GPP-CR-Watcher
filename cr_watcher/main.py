@@ -22,7 +22,8 @@ from pathlib import Path
 from cr_watcher.config import Config, load_config
 from cr_watcher.fetch import Fetcher, FetchResult
 from cr_watcher.report import write_digest
-from cr_watcher.service import backfill, covers, fetch_specs, make_downloader, retag, weekly_run
+from cr_watcher.service import (backfill, covers, fetch_specs, make_downloader, reparse_covers, retag,
+                                weekly_run)
 from cr_watcher.store import Store
 
 log = logging.getLogger("cr_watcher")
@@ -127,11 +128,16 @@ def cmd_retag(cfg: Config) -> int:
     return 0
 
 
-def cmd_covers(cfg: Config, fetcher: Fetcher, specs: list[str] | None, limit: int, retry: bool) -> int:
-    """Fill in cover sheets for CRs stored before Phase 7 (newest first, `limit` at a time)."""
+def cmd_covers(cfg: Config, fetcher: Fetcher, specs: list[str] | None, limit: int, retry: bool,
+               reparse: bool = False) -> int:
+    """Fill in cover sheets for CRs stored before Phase 7 (newest first, `limit` at a time),
+    or with reparse=True re-read the stored ones from the cache after a parser fix."""
     def show(msg: str, done: int, total: int) -> None:
         print(f"  [{done + 1}/{total}] {msg}")
-    stats = covers(cfg, make_downloader(cfg, fetcher), specs=specs, limit=limit, retry=retry, progress=show)
+    if reparse:
+        stats = reparse_covers(cfg, progress=show)
+    else:
+        stats = covers(cfg, make_downloader(cfg, fetcher), specs=specs, limit=limit, retry=retry, progress=show)
     print(f"\nCover {stats.summary_line}")
     for p in stats.problems:
         print("  COVER", p)
@@ -173,6 +179,8 @@ def build_parser() -> argparse.ArgumentParser:
     cv = sub.add_parser("covers", help="read cover sheets of stored CRs that have none yet (newest first)")
     cv.add_argument("--limit", type=int, default=50, help="at most this many TDocs (default 50, ~2 s each)")
     cv.add_argument("--retry", action="store_true", help="also retry CRs stored as 'not available'")
+    cv.add_argument("--reparse", action="store_true",
+                    help="re-read all stored cover sheets from data/cache/tdocs (no network), after a parser fix")
     ui = sub.add_parser("ui", help="start the web UI in your browser")
     ui.add_argument("--host", default="127.0.0.1",
                     help="127.0.0.1 = only this laptop (default); 0.0.0.0 = reachable from the network")
@@ -228,5 +236,5 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "retag":
         return cmd_retag(cfg)
     if args.command == "covers":
-        return cmd_covers(cfg, fetcher, parse_specs(args.specs), args.limit, args.retry)
+        return cmd_covers(cfg, fetcher, parse_specs(args.specs), args.limit, args.retry, args.reparse)
     return 1

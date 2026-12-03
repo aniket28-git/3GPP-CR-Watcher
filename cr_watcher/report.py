@@ -146,7 +146,8 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         elif c["status"] == "ok":
             continue
         elif c["status"] == "partial":
-            why = "partial – reason or summary empty on the cover sheet"
+            empty = [n for n in ("reason", "summary", "consequences") if not c[n]]
+            why = "partial – " + ", ".join(empty) + " left empty on the cover sheet by the author"
         else:
             why = f"{c['status']} – {c['error'] or 'no reason recorded'}"
         cover_problems.append({"label": f"{r['spec']} CR {r['cr_label']} rev {r['rev']}",
