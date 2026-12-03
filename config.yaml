@@ -36,3 +36,18 @@ cache_dir: data/cache
 cache_ttl_hours: 12    # re-running on the same day re-uses downloaded pages
 timeout_s: 90          # each portal page is ~1 MB, give it time
 max_pages_per_spec: 80 # safety stop; 24.501 Rel-18+ is ~27 pages today
+
+# --- Phase 6: tag rules (optional) ------------------------------------------
+# Generation, layer and feature tags come from built-in rules (cr_watcher/tags.py,
+# DEFAULT_RULES). To change one group, copy it here; it REPLACES that group.
+# After editing, run:  .venv\Scripts\python -m cr_watcher retag   (no download)
+# tag_rules:
+#   features:
+#     NTN: "NTN|[Nn]on-[Tt]errestrial|[Ss]atellite|5GSAT"
+#     IoT NTN: "IoT[_ -]?NTN|NBIOT_eMTC_NTN"
+#     RedCap: "RedCap|[Rr]educed [Cc]apability"
+#   generation_map:          # longest matching spec prefix wins
+#     "38.": [NR]
+#     "36.": [LTE]
+#     "24.501": [NR]
+#     "24.301": [LTE]

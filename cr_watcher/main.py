@@ -5,6 +5,7 @@
     python -m cr_watcher run        M2+M3: fetch, diff, record events, write the HTML digest
     python -m cr_watcher report     M3: re-render the digest for a past run
     python -m cr_watcher ui         local web UI in your browser (http://127.0.0.1:8765)
+    python -m cr_watcher retag      recompute generation/layer/feature tags (no network)
 
 Common options: --config FILE, --specs 24.501 38.331, --offline DIR, -v
 The real work lives in service.py, so the CLI and the web UI behave identically.
@@ -20,7 +21,7 @@ from pathlib import Path
 from cr_watcher.config import Config, load_config
 from cr_watcher.fetch import Fetcher, FetchResult
 from cr_watcher.report import write_digest
-from cr_watcher.service import backfill, fetch_specs, weekly_run
+from cr_watcher.service import backfill, fetch_specs, retag, weekly_run
 from cr_watcher.store import Store
 
 log = logging.getLogger("cr_watcher")
@@ -106,6 +107,21 @@ def cmd_report(cfg: Config, run_id: int | None) -> int:
     return 0
 
 
+def cmd_retag(cfg: Config) -> int:
+    counts = retag(cfg)
+    if not counts:
+        print("The database is empty - run backfill first.")
+        return 1
+    with Store(cfg.db_path) as st:
+        rows = st.db.execute(
+            "SELECT kind, value, COUNT(*) FROM cr_tag GROUP BY kind, value ORDER BY kind, COUNT(*) DESC").fetchall()
+    print(f"Re-tagged {sum(counts.values())} CR revisions in {len(counts)} specs.\n")
+    for kind in ("generation", "layer", "feature"):
+        line = ", ".join(f"{v} {n}" for k, v, n in rows if k == kind)
+        print(f"  {kind:<11} {line or '-'}")
+    return 0
+
+
 def cmd_ui(cfg: Config, args: argparse.Namespace) -> int:
     # Imported here so the CLI still works if Flask is not installed.
     from cr_watcher.web.app import serve
@@ -137,6 +153,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--no-digest", action="store_true", help="skip writing the HTML digest")
     rep = sub.add_parser("report", help="re-render the digest of a run")
     rep.add_argument("--run-id", type=int, help="default: latest run")
+    sub.add_parser("retag", help="recompute generation/layer/feature tags for all stored CRs")
     ui = sub.add_parser("ui", help="start the web UI in your browser")
     ui.add_argument("--host", default="127.0.0.1",
                     help="127.0.0.1 = only this laptop (default); 0.0.0.0 = reachable from the network")
@@ -146,7 +163,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-COMMANDS = {"fetch", "backfill", "run", "report", "ui"}
+COMMANDS = {"fetch", "backfill", "run", "report", "ui", "retag"}
 
 
 def normalise_specs_arg(argv: list[str]) -> list[str]:
@@ -189,4 +206,6 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_report(cfg, args.run_id)
     if args.command == "ui":
         return cmd_ui(cfg, args)
+    if args.command == "retag":
+        return cmd_retag(cfg)
     return 1

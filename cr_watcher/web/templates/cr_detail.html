@@ -8,6 +8,8 @@
   · {{ latest.release }} · against v{{ latest.from_ver }}
   {% if latest.portal_cr_id %} · <a href="{{ cr_details.format(latest.portal_cr_id) }}" target="_blank">CR details on the portal</a>{% endif %}</p>
 
+<p style="margin:-12px 0 18px">{% for g in tags.generation %}<a class="tag g" href="{{ url_for('crs', gen=g) }}">{{ g }}</a>{% endfor %}{% for l in tags.layer %}<a class="tag l" href="{{ url_for('crs', layer=l) }}">{{ l }}</a>{% endfor %}{% for f in tags.feature %}<a class="tag f" href="{{ url_for('crs', feature=f) }}">{{ f }}</a>{% endfor %}</p>
+
 <div class="card">
   <h2>Revisions</h2>
   <table>
@@ -28,6 +30,23 @@
     {% endfor %}
   </table>
   <p class="muted" style="margin:10px 0 0">Work item: {{ latest.wi or "–" }}{% if latest.remarks %} · Remarks: {{ latest.remarks }}{% endif %}</p>
+</div>
+
+<div class="card">
+  <h2>Related CRs <span class="muted">· same work item ({{ latest.wi.split(",")[0] }}) and meeting ({{ latest.tsg_meeting or latest.wg_meeting }})</span></h2>
+  {% if related %}
+  <table>
+    <tr><th>Spec</th><th>CR</th><th>Rev</th><th>Cat</th><th>Title</th><th>WG status</th><th>TSG status</th></tr>
+    {% for r in related %}
+    <tr><td class="nowrap">{{ r.spec }}</td><td><a href="{{ url_for('cr_detail', spec=r.spec, cr_no=r.cr_no) }}">{{ r.cr_no }}</a></td><td>{{ r.rev }}</td>
+        <td class="cat {{ 'first' if r.category in cfg.categories_first }}">{{ r.category }}</td><td>{{ r.title }}</td>
+        <td>{% if r.wg_status %}<span class="st {{ status_class(r.wg_status) }}">{{ r.wg_status }}</span>{% endif %}</td>
+        <td>{% if r.tsg_status %}<span class="st {{ status_class(r.tsg_status) }}">{{ r.tsg_status }}</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="empty">No other CRs for this work item at this meeting{% if not latest.wi %} (no work item listed){% endif %}.</p>
+  {% endif %}
 </div>
 
 <div class="card">

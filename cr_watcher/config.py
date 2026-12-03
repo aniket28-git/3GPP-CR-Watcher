@@ -31,6 +31,9 @@ class Config:
     cache_ttl_hours: float = 12.0
     timeout_s: float = 90.0
     max_pages_per_spec: int = 80
+    # Phase 6: overrides for cr_watcher.tags.DEFAULT_RULES (generation_map, multi_rat,
+    # layer_rules, features, no_bundle_wi). Empty = use the defaults.
+    tag_rules: dict = field(default_factory=dict)
 
     @property
     def release_ids(self) -> list[int]:
@@ -71,4 +74,5 @@ def load_config(path: str | Path | None = None) -> Config:
         cache_ttl_hours=float(raw.get("cache_ttl_hours", 12)),
         timeout_s=float(raw.get("timeout_s", 90)),
         max_pages_per_spec=int(raw.get("max_pages_per_spec", 80)),
+        tag_rules=dict(raw.get("tag_rules") or {}),
     )

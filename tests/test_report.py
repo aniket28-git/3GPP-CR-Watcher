@@ -24,7 +24,7 @@ def test_digest_content(monkeypatch, cfg):
     assert re.search(r"<th>Total</th><th[^>]*>1</th><th[^>]*>1</th><th[^>]*>2</th>", html)
 
     # Status change highlighted with old -> new
-    assert 'class="status_change"' in html
+    assert 'class="status_change crrow"' in html
     assert "TSG: – → <span class=\"st ok\">approved</span>" in html
     assert "WG: postponed → <span class=\"st ok\">agreed</span>" in html
 

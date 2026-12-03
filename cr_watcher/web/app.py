@@ -30,6 +30,7 @@ from cr_watcher.config import DEFAULT_CONFIG, Config, load_config
 from cr_watcher.fetch import build_url
 from cr_watcher.report import CR_DETAILS, TDOC_DOWNLOAD, TDOC_VIEW, _status_class, build_context, render
 from cr_watcher.store import Store
+from cr_watcher.tags import GENERATIONS, LAYERS, TagRules
 from cr_watcher.web import queries as q
 from cr_watcher.web.jobs import Busy, JobManager
 
@@ -152,12 +153,19 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
     @app.get("/crs")
     def crs():
         filters = {k: request.args.get(k, "").strip() for k in
-                   ("spec", "release", "category", "wg_status", "tsg_status", "q")}
+                   ("spec", "release", "category", "wg_status", "tsg_status", "q", "gen", "layer", "feature")}
         page = max(request.args.get("page", 1, type=int), 1)
         con = db()
         try:
             rows, total = q.search_crs(con, filters, page)
             options = {c: q.distinct(con, c) for c in ("spec", "release", "category", "wg_status", "tsg_status")}
+            present_gen, present_layer = set(q.tag_values(con, "generation")), set(q.tag_values(con, "layer"))
+            options["gen"] = [g for g in GENERATIONS if g in present_gen]
+            options["layer"] = [x for x in LAYERS if x in present_layer]
+            options["feature"] = q.tag_values(con, "feature")
+            tags = q.tags_for(con, [(r["spec"], r["cr_no"], r["rev"]) for r in rows])
+            for r in rows:
+                r["tags"] = tags.get((r["spec"], r["cr_no"], r["rev"]), {"generation": [], "layer": [], "feature": []})
         finally:
             con.close()
         pages = max((total + q.PAGE_SIZE - 1) // q.PAGE_SIZE, 1)
@@ -170,11 +178,17 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         con = db()
         try:
             revs, events = q.cr_history(con, spec, cr_no)
+            related, tags = [], {"generation": [], "layer": [], "feature": []}
+            if revs:
+                rules = TagRules(state["cfg"].tag_rules)
+                related = q.related_crs(con, revs[-1], rules.no_bundle)
+                tags = q.tags_for(con, [(spec, cr_no, revs[-1]["rev"])]).get((spec, cr_no, revs[-1]["rev"]), tags)
         finally:
             con.close()
         if not revs:
             abort(404)
         return render_template("cr_detail.html", spec=spec, cr_no=cr_no, revs=revs, events=events,
+                               related=related, tags=tags,
                                portal_url=build_url(spec, state["cfg"].release_ids, 0))
 
     # ---- settings ------------------------------------------------------------------------------

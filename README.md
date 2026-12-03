@@ -33,7 +33,7 @@ You need **Python 3.11 or newer** ([python.org](https://www.python.org/downloads
 1. Unzip `cr-watcher.zip` anywhere, e.g. `C:\tools\cr-watcher`.
 2. Double-click **`setup.bat`** (or run it in a terminal). It creates `.venv` and installs the libraries.
    * Behind a proxy? First run `set HTTPS_PROXY=http://proxy.company:8080` in the same terminal, then `setup.bat`.
-3. **`run_tests.bat`**: 42 tests on saved 3GPP pages. No network needed.
+3. **`run_tests.bat`**: 82 tests on saved 3GPP pages. No network needed.
    **`docs\demo-snapshot.html`** walks through the whole flow with real captured output; open it in a browser.
    **`demo.bat`** runs M1–M3 offline on the same pages and opens the digest. It writes only to `demo\out\`.
 4. If 3gpp.org needs a proxy, set `proxy:` in `config.yaml`.
@@ -71,6 +71,24 @@ Notes:
 * Every form carries a security token, and requests addressed to any other host name are refused. A web page in your browser therefore cannot start runs or change settings behind your back.
 * `start_ui.bat --port 9000` uses another port. `--no-browser` skips opening a tab.
 * **Team web page (later):** `--host 0.0.0.0` makes it reachable from the network. Before sharing it, put it behind a production server (e.g. `waitress`) and add sign-in. That is the next step and is not done yet.
+
+## Tags: generation, layer, feature (Phase 6)
+
+Every CR is tagged automatically, with no AI:
+
+| Tag | Decided by | Values |
+|---|---|---|
+| Generation | Spec number (38 → NR, 36 → LTE, 25 → 3G, 44/45 → 2G, 24.501 → NR, 24.301 → LTE), plus **multi-RAT** when the work item or title mentions EN-DC, MR-DC, inter-RAT, E-UTRA (in an NR spec), NR (in an LTE spec) or SRVCC | NR, LTE, multi-RAT, 3G, 2G, 6G |
+| Layer | Spec number | PHY, MAC, RLC, PDCP, RRC, NAS, Stage 2 |
+| Feature | Patterns on work item + title | NTN, IoT NTN, NB-IoT, LTE-M, RedCap, AI/ML, XR, LP-WUS, Sidelink, Positioning, Ambient IoT, SON/MDT, MIMO, Mobility |
+
+Where you see them:
+
+- **Search CRs:** Generation, Layer and Feature filters, and clickable tag chips on every row.
+- **CR page:** its tags, plus **Related CRs**: other CRs with the same work item at the same meeting, across specs.
+- **Digest:** tag chips, a filter bar (generation, layer, feature; needs a browser, not a mail client), and a **Feature bundles** section that lists work items with CRs in two or more specs in this run.
+
+Rules live in `cr_watcher/tags.py` (`DEFAULT_RULES`). To change a group, copy it into `config.yaml` under `tag_rules:` (an example is at the end of the file), then run `python -m cr_watcher retag`. It re-tags everything in seconds, without downloading. Tags you add by hand later (source `manual`) are never overwritten.
 
 ## What each milestone looks like
 
@@ -130,6 +148,7 @@ Digest: ...\reports\cr-digest-2026-12-02-run2.html
 | `python -m cr_watcher run --no-digest` | Same without the HTML. |
 | `python -m cr_watcher report [--run-id N]` | Re-render the digest of a past run (default: latest). |
 | `python -m cr_watcher ui [--demo] [--port N]` | Start the web UI (see above). |
+| `python -m cr_watcher retag` | Recompute generation, layer and feature tags for all stored CRs (no network). |
 
 Options before the command: `--config FILE`, `--specs 24.501 38.331` (override the list), `--offline DIR` (read saved pages), `-v` (debug log).
 Exit codes: `0` OK, `2` one or more specs failed (still writes the digest for the rest), `1` usage problem.
@@ -176,7 +195,8 @@ cr-watcher/
   cr_watcher/
     __main__.py        # `python -m cr_watcher` entry point
     main.py            # CLI: fetch, backfill, run, report, ui
-    service.py         # backfill + weekly run, shared by CLI and web UI
+    service.py         # backfill + weekly run (+ retag), shared by CLI and web UI
+    tags.py            # Phase 6: generation, layer and feature tags, bundles
     web/               # Flask UI: app.py, jobs.py (background runs), queries.py, templates/, static/
     config.py          # (added) loads config.yaml
     fetch.py           # portal pages: retry, delay, proxy, cache, paging
