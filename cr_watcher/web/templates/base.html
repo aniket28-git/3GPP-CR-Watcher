@@ -12,6 +12,7 @@
   {% set ep = request.endpoint %}
   <nav>
     <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep == 'dashboard' }}">Dashboard</a>
+    <a href="{{ url_for('overview_page') }}" class="{{ 'active' if ep == 'overview_page' }}">This week</a>
     <a href="{{ url_for('digests') }}" class="{{ 'active' if ep in ('digests', 'digest') }}">Digests</a>
     <a href="{{ url_for('queue_index') }}" class="{{ 'active' if ep in ('queue_index', 'queue') }}">My queue</a>
     <a href="{{ url_for('crs') }}" class="{{ 'active' if ep in ('crs', 'cr_detail') }}">Search CRs</a>

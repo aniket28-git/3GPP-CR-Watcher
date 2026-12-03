@@ -206,7 +206,8 @@ def reminder_mail(module: str, items: list[QueueItem], owners: Owners, links: Li
     return Mail("reminder", module, email, [], subject, page(subject, email, body), text, [i.key for i in items])
 
 
-def owner_mail(to: str, overview: list[dict], sent: list[Mail], run_date: str, base: str) -> Mail:
+def owner_mail(to: str, overview: list[dict], sent: list[Mail], run_date: str, base: str,
+               overview_html: str = "") -> Mail:
     subject = f"[CR Watcher] Open items per team · {run_date}"
     rows = "".join(f'<tr><td style="padding:6px 10px;border-top:1px solid #edf0f4">{E(o["lead"])}</td>'
                    f'<td style="padding:6px 10px;border-top:1px solid #edf0f4;text-align:right">{o["to_decide"]}</td>'
@@ -215,7 +216,8 @@ def owner_mail(to: str, overview: list[dict], sent: list[Mail], run_date: str, b
                    f'<td style="padding:6px 10px;border-top:1px solid #edf0f4;text-align:right">{o["prefiltered"]}</td>'
                    f'<td style="padding:6px 10px;border-top:1px solid #edf0f4;text-align:right">{o["decided_week"]}</td></tr>'
                    for o in overview)
-    body = (f'<h1 style="margin:0 0 8px;font-size:19px;color:#0f172a">Open items per team</h1>'
+    body = (overview_html + '<hr style="border:0;border-top:1px solid #e5e9ef;margin:18px 0">' if overview_html else "") + (
+            f'<h1 style="margin:0 0 8px;font-size:19px;color:#0f172a">Open items per team</h1>'
             f'<table style="border-collapse:collapse;font-size:13.5px"><tr style="color:#556070;font-size:12px">'
             f'<th style="text-align:left;padding:6px 10px">Team</th><th style="padding:6px 10px">To decide</th>'
             f'<th style="padding:6px 10px">High</th><th style="padding:6px 10px">Reopened</th>'
@@ -372,7 +374,13 @@ def notify_run(store, cfg, run_id: Optional[int], new_keys: list, smtp_factory=N
         # 4. the tool owner's overview
         owner_to = cfg.mail_opt("owner_email")
         if owner_to:
-            send(owner_mail(owner_to, team_overview(items, owners), list(sent), run_date, links.base))
+            ov_html = ""
+            if run_id is not None:            # Phase 11: the weekly overview at the top
+                from cr_watcher.narrative import overview, render_section
+                ov = overview(store, cfg, run_id)
+                if ov and ov["headline"]["crs"]:
+                    ov_html = render_section(ov, links.base)
+            send(owner_mail(owner_to, team_overview(items, owners), list(sent), run_date, links.base, ov_html))
             stats.owner += 1
     except Exception as exc:  # noqa: BLE001 - mail problems must not fail the run
         stats.error = f"{type(exc).__name__}: {exc}"

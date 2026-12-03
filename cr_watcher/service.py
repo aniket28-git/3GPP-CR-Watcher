@@ -21,6 +21,7 @@ import requests
 from cr_watcher.config import Config
 from cr_watcher.diff import Event, diff_spec
 from cr_watcher.enrich import EnrichStats, TDocDownloader, enrich
+from cr_watcher.narrative import NarrativeStats, build_narratives
 from cr_watcher.notify import NotifyStats, notify_run
 from cr_watcher.routing import RouteStats, route_all
 from cr_watcher.summarize import AiStats, LlmClient, make_client, summarize
@@ -55,6 +56,7 @@ class RunResult:
     ai: Optional[AiStats] = None                        # Phase 8 AI step
     routing: Optional[RouteStats] = None                # Phase 9 routing step
     mail: Optional[NotifyStats] = None                  # Phase 10 email step
+    narrative: Optional[NarrativeStats] = None          # Phase 11 overview narrative
     digest: Optional[Path] = None
 
 
@@ -189,6 +191,12 @@ def weekly_run(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progre
             result.routing = route_all(st, cfg, route_keys, client)
             log.info("%s", result.routing.summary_line)
 
+        # Phase 11: AI narrative per generation for the overview (from this run's AI summaries)
+        if keys:
+            client = llm if llm is not None else make_client(cfg)[0]
+            result.narrative = build_narratives(st, cfg, result.run_id, client)
+            log.info("%s", result.narrative.summary_line)
+
         # Phase 10: lead emails, High alerts, reminders, owner overview (preview files by default)
         if cfg.mail_opt("enabled", True) is not False:
             progress("Writing emails ...", len(specs), len(specs))
@@ -296,3 +304,16 @@ def emails_for_run(cfg: Config, run_id: Optional[int] = None, smtp_factory=None)
         keys = [] if run_id is None else list(dict.fromkeys(
             (r["spec"], r["cr_no"], r["rev"]) for r in st.events_for_run(run_id) if r["event"] in ("new", "revised")))
         return notify_run(st, cfg, run_id, keys, smtp_factory=smtp_factory)
+
+
+def narrative_for_run(cfg: Config, run_id: Optional[int] = None, llm: Optional[LlmClient] = None,
+                      force: bool = False) -> NarrativeStats:
+    """(Re)build the overview narrative of a run (default: latest)."""
+    client, why = (llm, "") if llm is not None else make_client(cfg)
+    if client is None:
+        return NarrativeStats(off_reason=why)
+    with Store(cfg.db_path) as st:
+        run_id = run_id or st.latest_run_id("run")
+        if run_id is None:
+            return NarrativeStats(off_reason="no finished run yet")
+        return build_narratives(st, cfg, run_id, client, force=force)

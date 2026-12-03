@@ -173,6 +173,11 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
                    "ai": sum(1 for r, _ in cover_rows.values() if r["ai"] and r["ai"]["status"] == "ok"),
                    "ai_failed": sum(1 for r, _ in cover_rows.values() if r["ai"] and r["ai"]["status"] != "ok")}
 
+    # Phase 11: the weekly overview at the top (same block as the web page and owner email)
+    from cr_watcher.narrative import overview, render_section
+    ov = overview(store, cfg, run_id) if run["kind"] == "run" else None
+    overview_html = render_section(ov, cfg.mail_opt("base_url"), show_bundles=False) if ov and ov["headline"]["crs"] else ""
+
     started = datetime.fromisoformat(run["started_at"]).astimezone()
     since = datetime.fromisoformat(prev["started_at"]).astimezone() if prev else None
     return {
@@ -185,6 +190,7 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         "cover_problems": cover_problems,
         "cover_stats": cover_stats,
         "route_stats": route_stats,
+        "overview_html": overview_html,
         "filters": filters,
         "errors": (run["errors"] or "").splitlines(),
         "releases": f"Rel-{cfg.min_release}+",

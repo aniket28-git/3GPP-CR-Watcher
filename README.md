@@ -234,6 +234,30 @@ Rebuild the emails of a run without fetching, e.g. after editing `owners.yaml`:
 .venv\Scripts\python -m cr_watcher emails --run-id 7
 ```
 
+## Weekly overview: "This week" (Phase 11)
+
+One block answers "what happened this week, per generation and per layer, and how far are the teams with their decisions". It appears in three places:
+- the **This week** page (`/overview`, with links to older runs);
+- the **top of the HTML digest**;
+- the **top of the tool owner's email**.
+
+It contains:
+* **Headline:** CR changes this run, High-impact count for our stack, pre-filtered count, how many the AI rated, and the plenary the run follows (the most frequent TSG meeting per TSG, e.g. "after RAN#114, CT#114").
+* **Generation × layer matrix:**
+  - rows: 5G NR, 4G LTE, multi-RAT, 3G, 2G, 6G;
+  - columns: PHY, MAC, RLC, PDCP, RRC, NAS, Stage 2.
+
+  Each cell shows the count and the High count, and links to Search filtered by run, generation and layer. A CR tagged NR + multi-RAT counts in both rows. Until 6G spec numbers exist, the 6G row says "No CRs yet".
+* **AI narrative per generation:** 3–5 bullets, built **only** from this run's per-CR AI summaries and tags (Phase 8), never from raw documents. Every bullet must cite CR numbers from its input; a bullet that cites an unknown CR, or none, is **dropped**, so every bullet links to real CRs of the week. Generations with no AI-summarised CR are left out. Results are cached per run and prompt version.
+* **Feature bundles** with their owners, and **decision progress per team**: to decide, High, overdue, decided, pre-filtered. Overdue means undecided and first emailed at least `reminder_days` ago.
+
+Rebuild the narrative of a run, e.g. after adding API credit:
+
+```
+.venv\Scripts\python -m cr_watcher narrative            # latest run
+.venv\Scripts\python -m cr_watcher narrative --run-id 7 --force
+```
+
 ## What each milestone looks like
 
 ### M1: `python -m cr_watcher fetch`
@@ -293,6 +317,7 @@ Digest: ...\reports\cr-digest-2026-12-02-run2.html
 | `python -m cr_watcher report [--run-id N]` | Re-render the digest of a past run (default: latest). |
 | `python -m cr_watcher ui [--demo] [--port N]` | Start the web UI (see above). |
 | `python -m cr_watcher retag` | Recompute generation, layer and feature tags for all stored CRs (no network). |
+| `python -m cr_watcher narrative [--run-id N] [--force]` | Phase 11: (re)build the AI overview narrative of a run. |
 | `python -m cr_watcher emails [--run-id N]` | Phase 10: build a run's lead emails again (preview files unless `mail.mode: smtp`). |
 | `python -m cr_watcher route [--limit N] [--no-ai]` | Phase 9: route stored CRs to module leads and pre-filter (default 200 newest with a cover sheet). |
 | `python -m cr_watcher summarize [--limit N] [--force]` | Phase 8: AI summary + impact per layer for stored CRs with a cover sheet (default 20, newest first). |
@@ -353,12 +378,13 @@ cr-watcher/
     decisions.py       # Phase 10: the 4 decisions, signed single-use decision links, reopen logic
     queue.py           # Phase 10: per-lead work list (shared by My queue, emails, overview)
     notify.py          # Phase 10: weekly / High / reminder / owner emails; preview or SMTP
+    narrative.py       # Phase 11: weekly overview (headline, matrix, AI narrative, bundles, teams)
     web/               # Flask UI: app.py, jobs.py (background runs), queries.py, templates/, static/
     config.py          # (added) loads config.yaml
     fetch.py           # portal pages: retry, delay, proxy, cache, paging
     parse.py           # HTML grid -> CrRecord (columns found by header text)
     store.py           # SQLite: cr, cr_event, run, cr_tag, cr_cover, cr_ai, cr_override, cr_route,
-                       #         cr_decision, cr_mail, cr_token_used
+                       #         cr_decision, cr_mail, cr_token_used, cr_narrative
     diff.py            # new / revised / status_change
     report.py          # Jinja2 HTML digest
     templates/digest.html.j2
@@ -373,7 +399,7 @@ cr-watcher/
   data/                # cr.db, cache/, cr-watcher.log (created at runtime)
   reports/             # digests (created at runtime)
 ```
-`narrative.py` and `discussions.py` arrive in Phases 11–12.
+`discussions.py` arrives in Phase 12.
 
 ### Database
 

@@ -134,6 +134,16 @@ CREATE TABLE IF NOT EXISTS cr_mail (
 CREATE TABLE IF NOT EXISTS cr_token_used (
     token_hash TEXT PRIMARY KEY, used_at TEXT NOT NULL
 );
+
+-- Phase 11: AI narrative per run and generation (cr_watcher/narrative.py).
+-- bullets: JSON [{"text": "...", "crs": ["38.331 CR 5618", ...]}]; only bullets citing
+-- CRs of that run are kept. Cached by input_hash (+ prompt_version).
+CREATE TABLE IF NOT EXISTS cr_narrative (
+    run_id INTEGER NOT NULL, generation TEXT NOT NULL,
+    bullets TEXT, model TEXT, prompt_version TEXT, input_hash TEXT,
+    status TEXT NOT NULL, error TEXT, created_at TEXT NOT NULL,
+    PRIMARY KEY (run_id, generation)
+);
 """
 
 
