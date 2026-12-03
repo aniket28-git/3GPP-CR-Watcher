@@ -71,6 +71,67 @@
   {% endfor %}
 </div>
 
+{# ---- Phase 8: AI summary + impact, with lead overrides ---- #}
+{% set ai_rev = shown.rev if shown else latest.rev %}
+{% set a = ai.get(ai_rev) %}
+<div class="card ai-card" id="ai">
+  <h2>AI summary and impact <span class="ai-lbl">AI · check the CR</span> <span class="muted">· rev {{ ai_rev }}</span></h2>
+  {% if a and (a.status == "ok" or a.overrides) %}
+    {% if a.summary %}<p style="margin:0 0 10px">{{ a.summary }}</p>{% endif %}
+    <table>
+      <tr><th>Layer</th><th>Impact</th><th>Reason (AI)</th></tr>
+      {% for layer in layers %}{% set i = a.impact[layer] %}
+      <tr><td><strong>{{ layer }}</strong></td>
+          <td class="nowrap"><span class="imp {{ i.rating }}">{{ i.rating or "–" }}</span>
+            {% if i.overridden %}<div class="muted">✎ {{ i.overridden.who }}, was {{ i.overridden.old or "–" }}</div>{% endif %}</td>
+          <td>{{ i.reason }}{% if i.overridden and i.overridden.comment %}<div class="muted">Lead: {{ i.overridden.comment }}</div>{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    <p style="margin:10px 0 0">Suggested action: <strong>{{ a.action.value or "–" }}</strong>{% if a.action.overridden %} <span class="muted">(✎ {{ a.action.overridden.who }})</span>{% endif %}
+      · Effort: <strong>{{ a.effort.value or "–" }}</strong>{% if a.effort.overridden %} <span class="muted">(✎ {{ a.effort.overridden.who }})</span>{% endif %}
+      {% if a.confidence %}· Confidence: {{ a.confidence }}{% endif %}</p>
+    {% if a.model %}<p class="muted" style="margin:4px 0 0">{{ a.model }} · {{ a.created_at|when }}. A lead's correction (✎) always wins and is kept across runs.</p>{% endif %}
+  {% elif a %}
+    <p class="empty">AI unavailable: {{ a.error }}. It is retried on the next run.</p>
+  {% else %}
+    <p class="empty">No AI summary yet{% if not shown %} (it needs a cover sheet){% endif %}. New CRs get one in the weekly run; for older ones run
+      <code>.venv\Scripts\python -m cr_watcher summarize</code>.</p>
+  {% endif %}
+
+  <details style="margin-top:12px"{% if a and a.overrides %} open{% endif %}><summary>Correct a value</summary>
+    <form method="post" action="{{ url_for('override', spec=spec, cr_no=cr_no, rev=ai_rev) }}" class="override">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Field <select name="field" id="ov-field">
+        {% for f, vals in choices.items() %}<option value="{{ f }}">{{ f.replace("impact.", "Impact ") }}</option>{% endfor %}</select></label>
+      <label>New value <select name="new" id="ov-new">
+        {% for f, vals in choices.items() %}{% for v in vals %}<option data-f="{{ f }}" value="{{ v }}">{{ v }}</option>{% endfor %}{% endfor %}</select></label>
+      <label>Your name <input name="who" value="{{ who }}" required maxlength="60" size="14"></label>
+      <label>Comment <input name="comment" maxlength="500" size="40" placeholder="why (optional)"></label>
+      <button type="submit">Save correction</button>
+    </form>
+    {% if rubric %}<p class="muted" style="margin:8px 0 0">Rubric: {% for k, v in rubric.items() %}<strong>{{ k }}</strong> – {{ v }}{% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+    {% if a and a.overrides %}
+    <table style="margin-top:8px"><tr><th>When</th><th>Who</th><th>Field</th><th>Change</th><th>Comment</th></tr>
+      {% for o in a.overrides|reverse %}<tr><td class="nowrap muted">{{ o.at|when }}</td><td>{{ o.who }}</td><td>{{ o.field }}</td>
+        <td class="nowrap">{{ o.old or "–" }} → <strong>{{ o.new }}</strong></td><td>{{ o.comment }}</td></tr>{% endfor %}</table>
+    {% endif %}
+  </details>
+  <script>
+  // Show only the values that belong to the chosen field.
+  (function () {
+    var f = document.getElementById('ov-field'), n = document.getElementById('ov-new');
+    function sync() {
+      var first = null;
+      Array.prototype.forEach.call(n.options, function (o) {
+        var ok = o.getAttribute('data-f') === f.value; o.hidden = !ok; if (ok && !first) first = o;
+      });
+      if (n.selectedOptions[0].hidden && first) first.selected = true;
+    }
+    f.addEventListener('change', sync); sync();
+  })();
+  </script>
+</div>
+
 <div class="card">
   <h2>Related CRs <span class="muted">· same work item ({{ latest.wi.split(",")[0] }}) and meeting ({{ latest.tsg_meeting or latest.wg_meeting }})</span></h2>
   {% if related %}

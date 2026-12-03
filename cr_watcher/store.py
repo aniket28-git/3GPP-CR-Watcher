@@ -75,6 +75,29 @@ CREATE TABLE IF NOT EXISTS cr_cover (
     fetched_at TEXT NOT NULL,
     PRIMARY KEY (spec, cr_no, rev)
 );
+
+-- Phase 8: AI summary + impact per UE layer (cr_watcher/summarize.py). One row per CR
+-- revision; input_hash changes when the prompt, profile or cover sheet changes.
+-- status 'ok' or 'AI unavailable' (error says why; retried on the next run).
+CREATE TABLE IF NOT EXISTS cr_ai (
+    spec TEXT NOT NULL, cr_no TEXT NOT NULL, rev TEXT NOT NULL,
+    summary TEXT, impact_json TEXT,      -- {"PHY": {"rating": "None", "reason": "..."}, ...}
+    action TEXT, effort TEXT, confidence TEXT,
+    model TEXT, prompt_version TEXT, input_hash TEXT,
+    status TEXT NOT NULL, error TEXT,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (spec, cr_no, rev)
+);
+
+-- Phase 8: corrections by a lead. Never touched by runs; the newest one per field wins.
+-- field: 'impact.PHY' ... 'impact.NAS', 'action', 'effort'
+CREATE TABLE IF NOT EXISTS cr_override (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    spec TEXT NOT NULL, cr_no TEXT NOT NULL, rev TEXT NOT NULL,
+    field TEXT NOT NULL, old TEXT, new TEXT NOT NULL, comment TEXT,
+    who TEXT NOT NULL, at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_override_key ON cr_override(spec, cr_no, rev);
 """
 
 
@@ -225,6 +248,42 @@ class Store:
              c.source_file if c else None, status, error, now_iso()))
         if c and c.cover_date:
             self.db.execute("UPDATE cr SET cover_date=? WHERE spec=? AND cr_no=? AND rev=?", (c.cover_date, *key))
+        self.db.commit()
+
+    # ---- AI summaries and overrides (Phase 8) ---------------------------------
+    def ai_by_key(self, keys: list[tuple[str, str, str]] | None = None) -> dict:
+        rows = self.db.execute("SELECT * FROM cr_ai").fetchall()
+        wanted = set(keys) if keys is not None else None
+        return {(r["spec"], r["cr_no"], r["rev"]): r for r in rows
+                if wanted is None or (r["spec"], r["cr_no"], r["rev"]) in wanted}
+
+    def save_ai(self, key: tuple[str, str, str], status: str, result=None, *, model: str = "",
+                prompt_version: str = "", input_hash: str = "", error: str | None = None) -> None:
+        """Insert or replace the AI row of one CR revision (result = summarize.AiResult or None)."""
+        r = result
+        self.db.execute(
+            """INSERT OR REPLACE INTO cr_ai (spec, cr_no, rev, summary, impact_json, action, effort,
+                   confidence, model, prompt_version, input_hash, status, error, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (*key, r.summary if r else None, r.impact_json() if r else None, r.action if r else None,
+             r.effort if r else None, r.confidence if r else None, model, prompt_version, input_hash,
+             status, error, now_iso()))
+        self.db.commit()
+
+    def overrides_by_key(self, keys: list[tuple[str, str, str]] | None = None) -> dict:
+        """{key: [override rows, oldest first]}"""
+        out: dict = {}
+        wanted = set(keys) if keys is not None else None
+        for r in self.db.execute("SELECT * FROM cr_override ORDER BY id").fetchall():
+            k = (r["spec"], r["cr_no"], r["rev"])
+            if wanted is None or k in wanted:
+                out.setdefault(k, []).append(r)
+        return out
+
+    def add_override(self, key: tuple[str, str, str], field: str, old: str, new: str,
+                     who: str, comment: str = "") -> None:
+        self.db.execute("INSERT INTO cr_override (spec, cr_no, rev, field, old, new, comment, who, at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (*key, field, old, new, comment, who, now_iso()))
         self.db.commit()
 
     # ---- events -------------------------------------------------------------

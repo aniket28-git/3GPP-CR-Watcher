@@ -20,6 +20,14 @@ def fixture_path(spec: str, folder: Path = FIXTURES) -> Path:
     return folder / f"portal_{spec.replace('.', '')}_rel18plus_p0.html"
 
 
+@pytest.fixture(autouse=True)
+def no_real_llm(monkeypatch):
+    """autouse = applied to every test. Tests must never call a real LLM with your key,
+    so the usual key variables are removed for the duration of each test."""
+    for var in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "LLM_API_KEY"):
+        monkeypatch.delenv(var, raising=False)
+
+
 @pytest.fixture
 def cfg(tmp_path) -> Config:
     """A Config whose DB, cache and reports live in a per-test temp folder."""

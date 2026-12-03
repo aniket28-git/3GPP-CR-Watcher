@@ -133,3 +133,13 @@ def covers_for(con: sqlite3.Connection, spec: str, cr_no: str) -> dict:
     from cr_watcher.report import cover_view
     rows = con.execute("SELECT * FROM cr_cover WHERE spec=? AND cr_no=?", (spec, cr_no)).fetchall()
     return {r["rev"]: cover_view(r) for r in rows}
+
+
+def ai_for(con: sqlite3.Connection, spec: str, cr_no: str) -> dict:
+    """{rev: effective AI view (overrides applied)} for one CR (Phase 8)."""
+    from cr_watcher.summarize import effective
+    ai = {r["rev"]: r for r in con.execute("SELECT * FROM cr_ai WHERE spec=? AND cr_no=?", (spec, cr_no))}
+    ov: dict = {}
+    for r in con.execute("SELECT * FROM cr_override WHERE spec=? AND cr_no=? ORDER BY id", (spec, cr_no)):
+        ov.setdefault(r["rev"], []).append(r)
+    return {rev: effective(ai.get(rev), ov.get(rev, [])) for rev in set(ai) | set(ov)}

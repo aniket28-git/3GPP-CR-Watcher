@@ -19,6 +19,7 @@ from cr_watcher.config import Config
 from cr_watcher.fetch import build_url
 from cr_watcher.parse import RECORD_FIELDS, CrRecord
 from cr_watcher.store import Store
+from cr_watcher.summarize import effective
 from cr_watcher.tags import GENERATIONS, LAYERS, TagRules, bundles
 
 TEMPLATE_DIR = Path(__file__).parent / "templates"
@@ -68,6 +69,8 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
     tags = store.tags_by_key([(r["spec"], r["cr_no"], r["rev"]) for r in event_rows])
     covers = store.covers_by_key([(r["spec"], r["cr_no"], r["rev"]) for r in event_rows])
     cover_rows: dict = {}   # one entry per new/revised CR revision, for the summary box
+    ai_rows = store.ai_by_key([(r["spec"], r["cr_no"], r["rev"]) for r in event_rows])
+    overrides = store.overrides_by_key([(r["spec"], r["cr_no"], r["rev"]) for r in event_rows])
     empty = {"generation": [], "layer": [], "feature": []}
 
     # defaultdict(list): a dict that creates an empty list the first time a key is used.
@@ -93,6 +96,8 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         # Phase 7: cover sheet under new CRs and new revisions (not under status changes)
         key = (r["spec"], r["cr_no"], r["rev"])
         r["cover"] = cover_view(covers.get(key)) if r["event"] in ("new", "revised") else None
+        # Phase 8: AI view (lead overrides applied) - only where an AI row or override exists
+        r["ai"] = effective(ai_rows.get(key), overrides.get(key, [])) if r["event"] in ("new", "revised") else None
         if r["event"] in ("new", "revised"):
             cover_rows[key] = (r, r["cover"])
         by_spec[r["spec"]].append(r)
@@ -153,7 +158,9 @@ def build_context(store: Store, cfg: Config, run_id: int) -> dict:
         cover_problems.append({"label": f"{r['spec']} CR {r['cr_label']} rev {r['rev']}",
                                "anchor": r["anchor"], "wg_doc": r["wg_doc"], "why": why})
     cover_stats = {"total": len(cover_rows),
-                   "ok": sum(1 for _, c in cover_rows.values() if c and c["status"] == "ok")}
+                   "ok": sum(1 for _, c in cover_rows.values() if c and c["status"] == "ok"),
+                   "ai": sum(1 for r, _ in cover_rows.values() if r["ai"] and r["ai"]["status"] == "ok"),
+                   "ai_failed": sum(1 for r, _ in cover_rows.values() if r["ai"] and r["ai"]["status"] != "ok")}
 
     started = datetime.fromisoformat(run["started_at"]).astimezone()
     since = datetime.fromisoformat(prev["started_at"]).astimezone() if prev else None

@@ -38,6 +38,11 @@ class Config:
     enrich_covers: bool = True
     # LibreOffice for legacy .doc cover sheets; None = look on PATH and in Program Files.
     soffice_path: str | None = None
+    # Phase 8: LLM settings (provider, model, api_key_env, endpoint, timeout_s, max_tokens,
+    # enabled), the team profile put into every prompt, and the impact rubric.
+    llm: dict = field(default_factory=dict)
+    team_profile: str = ""
+    impact_rubric: dict = field(default_factory=dict)
 
     @property
     def release_ids(self) -> list[int]:
@@ -81,4 +86,7 @@ def load_config(path: str | Path | None = None) -> Config:
         tag_rules=dict(raw.get("tag_rules") or {}),
         enrich_covers=bool(raw.get("enrich_covers", True)),
         soffice_path=raw.get("soffice_path") or None,
+        llm=dict(raw.get("llm") or {}),
+        team_profile=str(raw.get("team_profile") or "").strip(),
+        impact_rubric=dict(raw.get("impact_rubric") or {}),
     )

@@ -7,6 +7,7 @@
     python -m cr_watcher ui         local web UI in your browser (http://127.0.0.1:8765)
     python -m cr_watcher retag      recompute generation/layer/feature tags (no network)
     python -m cr_watcher covers     Phase 7: read cover sheets of stored CRs that have none yet
+    python -m cr_watcher summarize  Phase 8: AI summary + impact per layer for stored CRs
 
 Common options: --config FILE, --specs 24.501 38.331, --offline DIR, -v
 The real work lives in service.py, so the CLI and the web UI behave identically.
@@ -23,7 +24,7 @@ from cr_watcher.config import Config, load_config
 from cr_watcher.fetch import Fetcher, FetchResult
 from cr_watcher.report import write_digest
 from cr_watcher.service import (backfill, covers, fetch_specs, make_downloader, reparse_covers, retag,
-                                weekly_run)
+                                summarize_stored, weekly_run)
 from cr_watcher.store import Store
 
 log = logging.getLogger("cr_watcher")
@@ -90,9 +91,13 @@ def cmd_run(cfg: Config, fetcher: Fetcher, specs: list[str], digest: bool = True
         extra = f"  {e.field.upper()}: {e.old or '-'} -> {e.new or '-'}" if e.event == "status_change" else ""
         print(f"  {e.spec:<7} CR {e.cr_no:<6} rev {e.rev:<2} {e.event:<14}{extra}")
     if res.covers:
-        print(f"\nCover {res.covers.summary_line}")
+        print(f"\n{res.covers.summary_line[0].upper()}{res.covers.summary_line[1:]}")
         for p in res.covers.problems:
             print("  COVER", p)
+    if res.ai:
+        print(res.ai.summary_line)
+        for p in res.ai.failed:
+            print("  AI", p)
     for w in res.incomplete:
         print("WARNING", w)
     for e in res.errors:
@@ -138,10 +143,21 @@ def cmd_covers(cfg: Config, fetcher: Fetcher, specs: list[str] | None, limit: in
         stats = reparse_covers(cfg, progress=show)
     else:
         stats = covers(cfg, make_downloader(cfg, fetcher), specs=specs, limit=limit, retry=retry, progress=show)
-    print(f"\nCover {stats.summary_line}")
+    print(f"\n{stats.summary_line[0].upper()}{stats.summary_line[1:]}")
     for p in stats.problems:
         print("  COVER", p)
     return 0
+
+
+def cmd_summarize(cfg: Config, specs: list[str] | None, limit: int, force: bool) -> int:
+    """AI summaries for stored CRs that have a cover sheet (newest first)."""
+    def show(msg: str, done: int, total: int) -> None:
+        print(f"  [{done + 1}/{total}] {msg}")
+    stats = summarize_stored(cfg, specs=specs, limit=limit, force=force, progress=show)
+    print(f"\n{stats.summary_line}")
+    for p in stats.failed:
+        print("  AI", p)
+    return 1 if stats.off_reason else 0
 
 
 def cmd_ui(cfg: Config, args: argparse.Namespace) -> int:
@@ -181,6 +197,9 @@ def build_parser() -> argparse.ArgumentParser:
     cv.add_argument("--retry", action="store_true", help="also retry CRs stored as 'not available'")
     cv.add_argument("--reparse", action="store_true",
                     help="re-read all stored cover sheets from data/cache/tdocs (no network), after a parser fix")
+    sm = sub.add_parser("summarize", help="AI summary + impact per layer for stored CRs with a cover sheet")
+    sm.add_argument("--limit", type=int, default=20, help="at most this many CRs (default 20)")
+    sm.add_argument("--force", action="store_true", help="ask again even if a current AI result exists")
     ui = sub.add_parser("ui", help="start the web UI in your browser")
     ui.add_argument("--host", default="127.0.0.1",
                     help="127.0.0.1 = only this laptop (default); 0.0.0.0 = reachable from the network")
@@ -190,7 +209,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-COMMANDS = {"fetch", "backfill", "run", "report", "ui", "retag", "covers"}
+COMMANDS = {"fetch", "backfill", "run", "report", "ui", "retag", "covers", "summarize"}
 
 
 def normalise_specs_arg(argv: list[str]) -> list[str]:
@@ -235,6 +254,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ui(cfg, args)
     if args.command == "retag":
         return cmd_retag(cfg)
+    if args.command == "summarize":
+        return cmd_summarize(cfg, parse_specs(args.specs), args.limit, args.force)
     if args.command == "covers":
         return cmd_covers(cfg, fetcher, parse_specs(args.specs), args.limit, args.retry, args.reparse)
     return 1

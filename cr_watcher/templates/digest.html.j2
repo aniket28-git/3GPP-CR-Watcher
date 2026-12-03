@@ -39,6 +39,12 @@
   .cover dt { font-weight: 600; color: #59636e; font-size: 11px; text-transform: uppercase; margin-top: 4px; }
   .cover dd { margin: 0 0 2px; white-space: pre-line; }
   .cover .impact { color: #59636e; }
+  .ai { border-left: 3px solid #8250df; background: #fbf8ff; padding: 6px 10px; margin: 2px 0 8px; }
+  .ai .lbl { font-size: 11px; font-weight: 700; color: #8250df; text-transform: uppercase; }
+  .imp { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; margin: 2px 3px 0 0; }
+  .imp.High { background: #ffebe9; color: #a40e26; } .imp.Medium { background: #fff1e5; color: #953800; }
+  .imp.Low { background: #eaeef2; color: #424a53; }
+  .lead { color: #116329; font-weight: 600; }
   .warn { background: #fff8c5; border: 1px solid #d4a72c; padding: 8px 12px; margin: 12px 0; font-size: 13px; }
 </style>
 </head>
@@ -56,7 +62,8 @@
 {% endif %}
 
 {% if cover_stats is defined and cover_stats.total %}
-<p class="muted">Cover sheets read for {{ cover_stats.ok }} of {{ cover_stats.total }} new CRs and revisions.</p>
+<p class="muted">Cover sheets read for {{ cover_stats.ok }} of {{ cover_stats.total }} new CRs and revisions{% if cover_stats.ai is defined %} · AI summaries for {{ cover_stats.ai }}{% if cover_stats.ai_failed %} ({{ cover_stats.ai_failed }} AI unavailable){% endif %}{% endif %}.
+  {% if cover_stats.ai %}Purple boxes are AI output: a starting point, check the CR.{% endif %}</p>
 {% if cover_problems %}
 <div class="warn"><strong>Cover sheets not fully read ({{ cover_problems|length }}):</strong>
   <ul>{% for p in cover_problems %}<li><a href="#{{ p.anchor }}">{{ p.label }}</a> ({{ p.wg_doc or "no TDoc" }}): {{ p.why }}</li>{% endfor %}</ul></div>
@@ -121,8 +128,18 @@
     <td>{{ r.wg_source }}</td>
     <td class="muted">{{ r.wi }}</td>
   </tr>
-  {% if r.cover and r.cover.readable %}{% set c = r.cover %}
-  <tr class="cover-row"><td colspan="10"><dl class="cover">
+  {% if (r.cover and r.cover.readable) or r.ai %}{% set c = r.cover %}
+  <tr class="cover-row"><td colspan="10">
+  {% if r.ai and (r.ai.status == "ok" or r.ai.overrides) %}{% set a = r.ai %}
+  <div class="ai"><span class="lbl">AI · check the CR</span>
+    {% if a.summary %}<div>{{ a.summary }}</div>{% endif %}
+    <div>{% for layer, rating in a.hot_layers %}<span class="imp {{ rating }}" title="{{ a.impact[layer].reason }}">{{ layer }} {{ rating }}{% if a.impact[layer].overridden %} ✎{% endif %}</span>{% else %}<span class="muted">No UE layer impact</span>{% endfor %}</div>
+    <div class="muted">Action: <strong>{{ a.action.value or "–" }}</strong>{% if a.action.overridden %} <span class="lead">(lead: {{ a.action.overridden.who }})</span>{% endif %}
+      · Effort: <strong>{{ a.effort.value or "–" }}</strong>{% if a.effort.overridden %} <span class="lead">(lead)</span>{% endif %}
+      {% if a.confidence %}· Confidence: {{ a.confidence }}{% endif %}{% if a.overrides %} · ✎ = corrected by a lead{% endif %}</div>
+  </div>
+  {% elif r.ai %}<div class="muted">AI unavailable: {{ r.ai.error }}</div>{% endif %}
+  {% if c and c.readable %}<dl class="cover">
     {% if c.reason %}<dt>Reason for change</dt><dd>{{ c.reason|truncate(700) }}</dd>{% endif %}
     {% if c.summary %}<dt>Summary of change</dt><dd>{{ c.summary|truncate(700) }}</dd>{% endif %}
     {% if c.consequences %}<dt>Consequences if not approved</dt><dd>{{ c.consequences|truncate(400) }}</dd>{% endif %}
@@ -130,7 +147,7 @@
     <dt>Other specs affected</dt><dd>{% for o in c.other_affected %}{{ o.kind }}{% if o.refs %}: {{ o.refs }}{% endif %}{% if not loop.last %}; {% endif %}{% else %}none{% endfor %}</dd>
     {% if c.impact_analysis %}<dt>Impact analysis</dt><dd class="impact">{{ c.impact_analysis|truncate(500) }}</dd>{% endif %}
     <dd class="muted">From the cover sheet of {{ r.wg_doc }}{% if c.cover_date %}, dated {{ c.cover_date }}{% endif %}.</dd>
-  </dl></td></tr>
+  </dl>{% endif %}</td></tr>
   {% endif %}
   {% endfor %}
 </table>
