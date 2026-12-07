@@ -45,10 +45,16 @@ def test_open_items_table_is_in_the_page_not_the_title(client):
 def test_cr_page_has_facts_and_section_menu(client):
     html = client.get("/cr/38.331/5947", **HOST).get_data(as_text=True)
     assert 'class="facts"' in html and "To decide" in html
-    for section in ("cover", "ai", "discussion", "decision", "routing", "revisions", "related", "history"):
+    for section in ("cover", "changes", "ai", "discussion", "decision", "routing", "revisions", "related", "history"):
         assert f'href="#{section}"' in html and f'id="{section}"' in html
 
 
 def test_name_is_remembered_on_every_page(client):
     for page in ("/", "/cr/38.331/5947", "/settings"):
         assert "crw-name" in client.get(page, **HOST).get_data(as_text=True)
+
+
+def test_cr_page_shows_tracked_changes(client):
+    html = client.get("/cr/38.323/0151", **HOST).get_data(as_text=True)
+    assert "What changes in the spec" in html
+    assert '<ins class="d-ins">' in html and '<del class="d-del">' in html and "3.1 Definitions" in html

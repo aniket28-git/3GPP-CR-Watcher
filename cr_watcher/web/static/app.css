@@ -220,3 +220,13 @@ form.decide .choices label:has(input:checked) { border-color: var(--accent); bac
   h1 { font-size: 21px; }
   .badge-demo { display: none; }
 }
+
+/* Phase 12.4: tracked text changes, shown like a code diff */
+.clause { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+.clause-h { font-weight: 600; font-size: 13.5px; color: #33415c; margin-bottom: 4px; }
+p.diff { margin: 4px 0 8px; padding: 6px 10px; background: #fbfcfe; border: 1px solid #edf0f5; border-radius: 8px;
+         font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+p.diff.in-table { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+ins.d-ins { background: #dafbe1; color: #0f5323; text-decoration: none; border-bottom: 1px solid #4ac26b; padding: 0 1px; }
+del.d-del { background: #ffebe9; color: #82071e; text-decoration: line-through; padding: 0 1px; }
+details.more-changes > summary { cursor: pointer; color: var(--accent); margin: 8px 0; }
