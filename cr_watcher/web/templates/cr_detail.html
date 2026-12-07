@@ -14,7 +14,7 @@
 {# ---- Phase 12.3: key facts at a glance, and a menu of the sections below ---- #}
 <div class="facts">
   <div><span>Owner</span><strong>{% if ro %}{{ ro.owner_lead or ro.owner }}{% else %}not routed{% endif %}</strong></div>
-  <div><span>Decision</span><strong class="dec-{{ dstate.status }}">{% if dstate.status == "decided" %}{{ dstate.decision.decision }}{% elif dstate.status == "reopened" %}Reopened – decide again{% else %}To decide{% endif %}</strong></div>
+  <div><span>Decision</span><strong class="dec-{{ dstate.status }}">{% if dstate.status == "decided" %}{{ dstate.decision.decision }}{% elif dstate.status == "reopened" %}Reopened – decide again{% elif dstate.status == "revisit" %}Revisit due – decide again{% else %}To decide{% endif %}</strong></div>
   <div><span>WG</span><strong>{% if latest.wg_status %}<span class="st {{ status_class(latest.wg_status) }}">{{ latest.wg_status }}</span>{% else %}–{% endif %} <small>{{ latest.wg_meeting }}</small></strong></div>
   <div><span>TSG</span><strong>{% if latest.tsg_status %}<span class="st {{ status_class(latest.tsg_status) }}">{{ latest.tsg_status }}</span>{% else %}–{% endif %} <small>{{ latest.tsg_meeting }}</small></strong></div>
 </div>
@@ -64,6 +64,8 @@
     <p style="margin:0 0 8px;font-size:16px"><strong>{{ d.decision }}</strong>{% if d.detail %} · {{ d.detail }}{% endif %}
       <span class="muted">– {{ d.decided_by }}, {{ d.decided_at|when }}, via {{ d.channel }}</span></p>
     {% if d.comment %}<p class="muted" style="margin:0 0 8px">“{{ d.comment }}”</p>{% endif %}
+  {% elif dstate.status == "revisit" %}{% set d = dstate.decision %}
+    <p class="flash warn" style="margin:0 0 10px">Revisit date reached ({{ d.detail }}): {{ d.decided_by }} chose “Monitor” on {{ d.decided_at|when }}{% if d.comment %} – “{{ d.comment }}”{% endif %}. Check the CR again and decide; choose Monitor with a new date to keep watching it.</p>
   {% elif dstate.status == "reopened" %}{% set pv = dstate.previous %}
     <p class="flash warn" style="margin:0 0 10px">Reopened: rev {{ pv.rev }} was decided “{{ pv.decision }}” by {{ pv.decided_by }} ({{ pv.decided_at|when }}). Rev {{ latest.rev }} is new – please decide again.</p>
   {% else %}

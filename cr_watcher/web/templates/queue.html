@@ -10,7 +10,7 @@
 <p class="sub">{{ total }} CRs routed to you (newest revision of each). Pre-filtered ones look irrelevant to the product: confirm them in one click.</p>
 
 <div class="stats">
-  <div class="card stat"><div class="k">To decide</div><div class="v">{{ counts.todo }}</div><div class="hint" style="color:var(--bad)">{{ counts.high }} High{% if counts.reopened %} · {{ counts.reopened }} reopened{% endif %}</div></div>
+  <div class="card stat"><div class="k">To decide</div><div class="v">{{ counts.todo }}</div><div class="hint" style="color:var(--bad)">{{ counts.high }} High{% if counts.reopened %} · {{ counts.reopened }} reopened{% endif %}{% if counts.revisit %} · {{ counts.revisit }} revisit due{% endif %}</div></div>
   <div class="card stat"><div class="k">Pre-filtered</div><div class="v">{{ counts.prefiltered }}</div><div class="hint">waiting for confirmation</div></div>
   <div class="card stat"><div class="k">Decided this week</div><div class="v">{{ counts.decided_week }}</div><div class="hint">{{ counts.decided }} decided in total</div></div>
   <div class="card stat"><div class="k">Routing accuracy</div><div class="v">{{ (accuracy ~ "%") if accuracy is not none else "–" }}</div><div class="hint">reassigned: {{ moved }} of {{ by_rule }}</div></div>
@@ -46,7 +46,7 @@
     <td class="nowrap"><a href="{{ url_for('cr_detail', spec=i.key[0], cr_no=i.key[1]) }}"><strong>{{ i.key[0] }} CR {{ i.key[1] }}</strong></a><br>
         <span class="muted">rev {{ i.key[2] }} · Cat {{ i.cr.category }} · {{ i.cr.release }}</span></td>
     <td>{{ (i.tags.generation + i.tags.feature)|join(" · ") }}<br><span class="muted">{{ i.tags.layer|join(", ") }}</span></td>
-    <td>{{ i.cr.title }}{% if i.state.status == "reopened" %}<div class="muted" style="color:var(--warn)">Reopened: rev {{ i.state.previous.rev }} was “{{ i.state.previous.decision }}”</div>{% endif %}</td>
+    <td>{{ i.cr.title }}{% if i.state.status == "reopened" %}<div class="muted" style="color:var(--warn)">Reopened: rev {{ i.state.previous.rev }} was “{{ i.state.previous.decision }}”</div>{% endif %}{% if i.state.status == "revisit" %}<div class="revisit-note">Revisit due {{ i.state.decision.detail }}: monitored since {{ i.state.decision.decided_at|when }} by {{ i.state.decision.decided_by }}</div>{% endif %}</td>
     <td>{{ ((i.ai or {}).action or {}).value or "–" }}</td>
     <td class="nowrap">{% if i.cr.tsg_status %}<span class="st {{ status_class(i.cr.tsg_status) }}">{{ i.cr.tsg_status }}</span> <span class="muted">{{ i.cr.tsg_meeting }}</span>{% elif i.cr.wg_status %}<span class="st {{ status_class(i.cr.wg_status) }}">{{ i.cr.wg_status }}</span> <span class="muted">WG</span>{% endif %}</td>
     <td>{% if tab == "decided" and i.state.decision %}<strong>{{ i.state.decision.decision }}</strong><div class="muted">{{ i.state.decision.decided_by }}, {{ i.state.decision.decided_at|when }}</div>

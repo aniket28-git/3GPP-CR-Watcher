@@ -37,9 +37,9 @@ Weekly runs then report only what changed after today.</div>
 {% if teams %}
 <div class="card" id="teams">
   <h2>Open items per team <span class="muted">· newest revision of each routed CR</span></h2>
-  <div class="scroll"><table><tr><th>Team</th><th class="num">To decide</th><th class="num">High</th><th class="num">Reopened</th><th class="num">Pre-filtered</th><th class="num">Decided (7 days)</th></tr>
+  <div class="scroll"><table><tr><th>Team</th><th class="num">To decide</th><th class="num">High</th><th class="num" title="New revision of a decided CR, or a Monitor revisit date reached">Reopened · revisit</th><th class="num">Pre-filtered</th><th class="num">Decided (7 days)</th></tr>
   {% for o in teams %}<tr><td><a href="{{ url_for('queue', module=o.module) }}">{{ o.lead }}</a> <span class="muted">{{ o.module }}</span></td>
-    <td class="num">{{ o.to_decide }}</td><td class="num" style="color:var(--bad)">{{ o.high }}</td><td class="num">{{ o.reopened }}</td>
+    <td class="num">{{ o.to_decide }}</td><td class="num" style="color:var(--bad)">{{ o.high }}</td><td class="num">{{ o.reopened + (o.revisit or 0) }}</td>
     <td class="num">{{ o.prefiltered }}</td><td class="num">{{ o.decided_week }}</td></tr>{% endfor %}
   </table></div>
 </div>

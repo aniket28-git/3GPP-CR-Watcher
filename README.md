@@ -285,6 +285,17 @@ A passage is each paragraph that mentions one of the CR's TDoc numbers, plus up 
 
 Set `discussions: false` in `config.yaml` to switch the step off.
 
+## Monitor revisit dates (Phase 12.7)
+
+A **Monitor** decision can carry a revisit date (for example `2027-02-20`, after the next meeting). On that date the CR comes back:
+
+* **My queue:** it reappears under "To decide" with an orange "Revisit due" note (who chose Monitor, when, and their comment). The **Revisit due** chip filters to these CRs.
+* **CR page:** it says "Revisit date reached". Decide again, or choose Monitor with a new date to keep watching.
+* **Email:** the lead gets one "Revisit" email per revisit date. It is sent by a small **daily task** (`run_revisits.bat`, 09:30, no download) and also by the weekly run. Choosing Monitor again with a new date sends a new email when that date comes.
+* **Without a scheduled task:** use **Settings → Maintenance → Send revisit reminders**, or `python -m cr_watcher revisits`.
+
+**After updating, run `schedule_weekly.bat` once more.** It now registers the daily task as well as the Monday run.
+
 ## Impact page (Phase 12.6)
 
 **Impact** in the menu shows what the tool has done, counted from its own database:
@@ -404,6 +415,7 @@ Digest: ...\reports\cr-digest-2026-12-02-run2.html
 | `python -m cr_watcher retag` | Recompute generation, layer and feature tags for all stored CRs (no network). |
 | `python -m cr_watcher discussions [--limit N] [--force] [--no-ai]` | Phase 12: who said what, from chair notes and meeting reports. |
 | `python -m cr_watcher narrative [--run-id N] [--force]` | Phase 11: (re)build the AI overview narrative of a run. |
+| `python -m cr_watcher revisits` | Phase 12.7: email leads whose Monitor revisit date has come (no fetch; the daily task runs it). |
 | `python -m cr_watcher emails [--run-id N]` | Phase 10: build a run's lead emails again (preview files unless `mail.mode: smtp`). |
 | `python -m cr_watcher route [--limit N] [--no-ai]` | Phase 9: route stored CRs to module leads and pre-filter (default 200 newest with a cover sheet). |
 | `python -m cr_watcher summarize [--limit N] [--force]` | Phase 8: AI summary + impact per layer for stored CRs with a cover sheet (default 20, newest first). |

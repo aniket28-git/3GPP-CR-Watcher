@@ -257,3 +257,7 @@ tr.qrow.done td { background: #f3fbf5; color: var(--muted); }
 .hbar .track > span { display: block; height: 100%; background: var(--accent); border-radius: 6px; min-width: 2px; }
 .hbar .track.k > span { background: #1a7f37; } .hbar .track.c > span { background: #8250df; }
 .hbar .hn { text-align: right; font-weight: 600; }
+
+/* Phase 12.7: Monitor decisions whose revisit date has come */
+.revisit-note { color: #9a3412; font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+.dec-revisit { color: #9a3412; }

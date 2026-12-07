@@ -125,6 +125,8 @@ def register(app, state, db, routing_files) -> None:
                 items = [i for i in items if i.level == "High"]
             elif c == "Reopened":
                 items = [i for i in items if i.state["status"] == "reopened"]
+            elif c == "Revisit":
+                items = [i for i in items if i.state["status"] == "revisit"]
             elif c.startswith("gen:"):
                 items = [i for i in items if c[4:] in i.tags.get("generation", [])]
             elif c.startswith("feat:"):
@@ -155,6 +157,7 @@ def register(app, state, db, routing_files) -> None:
             "decided_week": sum(1 for i in items if i.state["decision"] is not None
                                 and dec.is_recent(i.state["decision"]["decided_at"])),
             "reopened": sum(i.state["status"] == "reopened" for i in items),
+            "revisit": sum(i.state["status"] == "revisit" for i in items),
         }
         # Routing accuracy: of the CRs the rules sent to this module, the share no lead reassigned.
         with store() as st:
@@ -166,7 +169,7 @@ def register(app, state, db, routing_files) -> None:
         return render_template("queue.html", module=module, owners=owners, items=shown, tab=tab, tabs=TABS,
                                chips=chips, counts=counts, accuracy=accuracy, moved=moved, by_rule=len(by_rule),
                                total=len(items),
-                               chip_options=[("High", "High only"), ("Reopened", "Reopened")]
+                               chip_options=[("High", "High only"), ("Reopened", "Reopened"), ("Revisit", "Revisit due")]
                                + [(f"gen:{g}", g) for g in gens] + [(f"feat:{f}", f) for f in feats], who=session.get("who", ""),
                                decisions=dec.DECISIONS, quick_labels=QUICK_LABELS)
 
