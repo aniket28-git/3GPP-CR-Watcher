@@ -230,3 +230,18 @@ p.diff.in-table { font-family: Consolas, "Cascadia Mono", monospace; font-size: 
 ins.d-ins { background: #dafbe1; color: #0f5323; text-decoration: none; border-bottom: 1px solid #4ac26b; padding: 0 1px; }
 del.d-del { background: #ffebe9; color: #82071e; text-decoration: line-through; padding: 0 1px; }
 details.more-changes > summary { cursor: pointer; color: var(--accent); margin: 8px 0; }
+
+/* Phase 12.5: decide from the queue */
+.quick { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 230px; }
+.quick button.qd { font-size: 12px; padding: 3px 9px; border-radius: 6px; font-weight: 600; }
+.quick button.qd:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.quick a.qopen { font-size: 12px; margin-left: 4px; }
+tr.qrow.focus td { background: #eef4ff; }
+tr.qrow.focus td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+tr.qrow.busy { opacity: .6; }
+tr.qrow.done td { background: #f3fbf5; color: var(--muted); }
+.decided { color: var(--ok); font-weight: 600; white-space: nowrap; }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 0 10px; }
+.keys kbd { font: 600 11.5px Consolas, monospace; border: 1px solid #cfd6e0; border-bottom-width: 2px; border-radius: 4px;
+            padding: 0 5px; background: #fff; color: var(--ink); }
+#qstatus { font-weight: 600; } #qstatus.ok { color: var(--ok); } #qstatus.bad { color: var(--bad); }

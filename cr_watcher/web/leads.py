@@ -23,13 +23,16 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from flask import Response, abort, flash, redirect, render_template, request, send_file, session, url_for
+from flask import jsonify, Response, abort, flash, redirect, render_template, request, send_file, session, url_for
 
 from cr_watcher import decisions as dec
 from cr_watcher.queue import LEVEL_RANK, collect, team_overview
 from cr_watcher.store import Store
 
 TABS = {"todo": "To decide", "prefiltered": "Pre-filtered", "decided": "Decided"}
+# Phase 12.5: short button texts for deciding from a queue row (full names in the tooltip)
+QUICK_LABELS = {"Already implemented": "Implemented", "Needs implementation": "Needs impl.",
+                "Not applicable": "N/A", "Monitor": "Monitor"}
 
 
 def register(app, state, db, routing_files) -> None:
@@ -165,7 +168,35 @@ def register(app, state, db, routing_files) -> None:
                                total=len(items),
                                chip_options=[("High", "High only"), ("Reopened", "Reopened")]
                                + [(f"gen:{g}", g) for g in gens] + [(f"feat:{f}", f) for f in feats], who=session.get("who", ""),
-                               decisions=dec.DECISIONS)
+                               decisions=dec.DECISIONS, quick_labels=QUICK_LABELS)
+
+    # ---- Phase 12.5: one decision straight from a queue row (called by static/queue.js) --------------
+    @app.post("/queue/<module>/decide")
+    def queue_decide(module: str):
+        """Save one decision for one CR of this queue; answers JSON so the page updates in place.
+
+        Same rules as the CR page (decisions.check, a name is required, channel "web"); the CR must
+        be in this module's queue, so a stale or edited key cannot decide someone else's CR.
+        """
+        owners, items = queue_items(module)
+        if owners is None or module not in owners.modules:
+            abort(404)
+        f = request.form
+        who = f.get("who", "").strip()[:60]
+        if not who:
+            return jsonify({"ok": False, "error": "Enter your name first (box at the bottom of the queue)."}), 400
+        item = next((i for i in items if "|".join(i.key) == f.get("key", "")), None)
+        if item is None:
+            return jsonify({"ok": False, "error": "This CR is not in this queue any more - reload the page."}), 404
+        try:
+            d, detail = dec.check(f.get("decision", ""), f.get("detail", ""))
+        except dec.DecisionError as exc:
+            return jsonify({"ok": False, "error": str(exc)}), 400
+        with store() as st:
+            st.add_decision(item.key, d, detail, f.get("comment", "").strip()[:1000], who, "web")
+        session["who"] = who
+        return jsonify({"ok": True, "decision": d, "who": who,
+                        "message": f"{item.key[0]} CR {item.key[1]}: {d} ({who})"})
 
     @app.post("/queue/<module>/bulk")
     def queue_bulk(module: str):
