@@ -1,8 +1,10 @@
-"""Run a backfill or weekly run in a background thread, with live progress.
+"""Run a backfill, a weekly run or a maintenance step in a background thread, with live progress.
 
 The browser starts a job with POST /api/run and then asks GET /api/job every
 second for progress. Only one job runs at a time (a threading.Lock guards it),
 because two runs writing the same SQLite file at once would be confusing.
+Phase 12.1 adds the maintenance steps of web/maintenance.py (cover sheets, AI
+summaries, routing, ...) as job kinds of their own, sharing that one-at-a-time rule.
 
 Python idiom: threading.Thread(target=f).start() runs f in parallel, similar to
 std::thread. `with self._lock:` takes and releases the mutex (std::lock_guard).
@@ -21,6 +23,7 @@ from typing import Optional
 from cr_watcher.config import Config
 from cr_watcher.fetch import Fetcher
 from cr_watcher.service import backfill, weekly_run
+from cr_watcher.web.maintenance import TASKS, run_task
 
 
 class Busy(RuntimeError):
@@ -29,7 +32,7 @@ class Busy(RuntimeError):
 
 @dataclass
 class Job:
-    kind: str                      # 'run' or 'backfill'
+    kind: str                      # 'run', 'backfill' or a maintenance key such as 'covers'
     source: str                    # human label: "3GPP portal (live)" or an offline folder
     state: str = "running"         # running | done | failed
     started: float = field(default_factory=time.time)
@@ -39,10 +42,24 @@ class Job:
     message: str = "Starting ..."
     log: deque = field(default_factory=lambda: deque(maxlen=300))  # ring buffer of log lines
     result: dict = field(default_factory=dict)
+    params: dict = field(default_factory=dict)  # maintenance options (limit, no_ai, retry)
+
+    @property
+    def label(self) -> str:
+        """Name shown in the progress box."""
+        if self.kind in TASKS:
+            return TASKS[self.kind].label
+        return "Baseline" if self.kind == "backfill" else "Weekly run"
+
+    @property
+    def unit(self) -> str:
+        """What done/total count: specs for runs, items (CRs, TDocs) for maintenance steps."""
+        return "items" if self.kind in TASKS else "specs"
 
     def to_json(self) -> dict:
         return {
-            "kind": self.kind, "source": self.source, "state": self.state,
+            "kind": self.kind, "label": self.label, "unit": self.unit,
+            "source": self.source, "state": self.state,
             "started": self.started, "finished": self.finished,
             "elapsed": round((self.finished or time.time()) - self.started),
             "done": self.done, "total": self.total, "message": self.message,
@@ -72,11 +89,13 @@ class JobManager:
     def busy(self) -> bool:
         return self.current is not None and self.current.state == "running"
 
-    def start(self, kind: str, cfg: Config, source_label: str, offline_dir: Optional[Path]) -> Job:
+    def start(self, kind: str, cfg: Config, source_label: str, offline_dir: Optional[Path],
+              params: Optional[dict] = None) -> Job:
         with self._lock:
             if self.busy:
                 raise Busy("a run is already in progress")
-            job = Job(kind=kind, source=source_label, total=len(cfg.specs))
+            job = Job(kind=kind, source=source_label, total=0 if kind in TASKS else len(cfg.specs),
+                      params=dict(params or {}))
             self.current = job
             self._thread = threading.Thread(target=self._work, args=(job, cfg, offline_dir), daemon=True)
             self._thread.start()
@@ -99,6 +118,9 @@ class JobManager:
 
         try:
             fetcher = Fetcher(cfg, offline_dir=offline_dir)
+            if job.kind in TASKS:
+                self._work_task(job, cfg, fetcher, progress)
+                return
             if job.kind == "backfill":
                 res = backfill(cfg, fetcher, cfg.specs, progress)
             else:
@@ -119,3 +141,12 @@ class JobManager:
         finally:
             job.finished = time.time()
             logger.removeHandler(handler)
+
+    @staticmethod
+    def _work_task(job: Job, cfg: Config, fetcher: Fetcher, progress) -> None:
+        """A maintenance step: same result shape for every step, shown by app.js."""
+        out = run_task(job.kind, cfg, fetcher, job.params, progress)
+        job.result = {"kind": job.kind, "task": True, "summary": out["summary"],
+                      "errors": list(out["problems"]), "off": out["off"]}
+        job.state = "done"
+        job.message = "Finished with problems" if out["problems"] or out["off"] else "Finished"

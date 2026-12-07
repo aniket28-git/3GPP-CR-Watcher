@@ -61,7 +61,7 @@ Double-click **`start_ui.bat`**. Your browser opens **http://127.0.0.1:8765/**, 
 | **Dashboard** | See the last run, changes per spec and the latest changes. Use **Run now** (or **Create baseline** the first time) with a live progress bar and log; the page updates itself when the run ends. **Rebuild baseline** is for after a release-range change. |
 | **Digests** | Every run, newest first. Open or download each weekly digest. |
 | **Search CRs** | Filter all stored CRs by text (title, WI, TDoc, source, CR #), spec, release, category, WG status and TSG status. Click a CR for all its revisions and its change history. |
-| **Settings** | Edit specs, releases, categories, proxy, digest folder and politeness delay. Saves to `config.yaml`, so the CLI and the weekly task use the same values. |
+| **Settings** | Edit specs, releases, categories, proxy, digest folder and politeness delay. Saves to `config.yaml`, so the CLI and the weekly task use the same values. The **Maintenance** panel runs the one-off steps (see below). |
 
 **`demo_ui.bat`** opens the same UI in **demo mode**, using saved pages with no network. It writes only to `demo\out\`. Click **Create baseline**, pick **Demo week 2** as the source, then click **Run now**.
 
@@ -285,6 +285,26 @@ A passage is each paragraph that mentions one of the CR's TDoc numbers, plus up 
 
 Set `discussions: false` in `config.yaml` to switch the step off.
 
+## Maintenance buttons (Phase 12.1)
+
+**Settings → Maintenance** runs the same one-off steps as the command-line commands, so day to day you only need `start_ui.bat`. The weekly run already does all of this for new CRs. These buttons are for CRs stored before a phase existed, or for after you edit a file.
+
+| Button | Same as | Options |
+|---|---|---|
+| Read cover sheets | `covers` | Newest N (default 50), also retry "not available" |
+| Re-read cached cover sheets | `covers --reparse` | (no downloads) |
+| AI summaries | `summarize` | Newest N (default 20) |
+| Re-route | `route` | Newest N (default 200), no AI |
+| Read meeting notes | `discussions` | Newest N (default 30), no AI |
+| Rebuild overview narrative | `narrative --force` | latest weekly run |
+| Rebuild emails | `emails` | latest weekly run |
+| Re-tag all CRs | `retag` | (no downloads) |
+
+* Each button starts a background job with the same progress box as **Run now**. Only one job runs at a time, so a second click while anything is running is refused.
+* When the AI cannot run (no key, no credit), the result box says so in yellow. Steps with a **no AI** tick box still do their non-AI work.
+* The "Not read yet", "Not routed yet" and "No AI summary yet" notes on a CR page link straight to the matching button.
+* Still outside the UI, on purpose: `setup.bat` (installs what the UI needs), `start_ui.bat` (starts it), `schedule_weekly.bat` (changes Windows Task Scheduler) and `run_tests.bat` (developer check).
+
 ## What each milestone looks like
 
 ### M1: `python -m cr_watcher fetch`
@@ -408,7 +428,7 @@ cr-watcher/
     notify.py          # Phase 10: weekly / High / reminder / owner emails; preview or SMTP
     narrative.py       # Phase 11: weekly overview (headline, matrix, AI narrative, bundles, teams)
     discussions.py     # Phase 12: meeting documents, passages per CR, sourced AI summary
-    web/               # Flask UI: app.py, jobs.py (background runs), queries.py, templates/, static/
+    web/               # Flask UI: app.py, jobs.py (background jobs), maintenance.py (Settings buttons), queries.py, templates/, static/
     config.py          # (added) loads config.yaml
     fetch.py           # portal pages: retry, delay, proxy, cache, paging
     parse.py           # HTML grid -> CrRecord (columns found by header text)

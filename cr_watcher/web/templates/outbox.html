@@ -7,7 +7,7 @@
 <div class="card"><h2>{{ r.name }}</h2>
   {% for f in r.files %}<div><a href="{{ url_for('outbox_file', run=r.name, name=f) }}" target="_blank">{{ f }}</a></div>{% else %}<p class="empty">No files.</p>{% endfor %}
 </div>
-{% else %}<div class="card"><p class="empty">No emails yet. They are written after each run (or with <code>python -m cr_watcher emails</code>).</p></div>{% endfor %}
+{% else %}<div class="card"><p class="empty">No emails yet. They are written after each run (or with <a href="{{ url_for('settings') }}#maintenance">Settings → Maintenance → Rebuild emails</a>).</p></div>{% endfor %}
 {% if log %}
 <div class="card"><h2>Mail log</h2><table>
   <tr><th>When</th><th>Run</th><th>Kind</th><th>To</th><th>Subject</th><th>Mode</th></tr>

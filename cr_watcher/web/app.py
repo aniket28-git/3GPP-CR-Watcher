@@ -37,6 +37,7 @@ from cr_watcher.summarize import OVERRIDABLE, OVERRIDE_CHOICES, UE_LAYERS, effec
 from cr_watcher.tags import GENERATIONS, LAYERS, TagRules
 from cr_watcher.web import queries as q
 from cr_watcher.web.jobs import Busy, JobManager
+from cr_watcher.web.maintenance import TASKS, read_params
 from cr_watcher import decisions as dec
 from cr_watcher.queue import collect, impact_level, team_overview
 
@@ -124,15 +125,17 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
     # ---- run API -------------------------------------------------------------------------
     @app.post("/api/run")
     def api_run():
+        # kind: 'run' / 'backfill' (dashboard) or a maintenance step from the Settings page (Phase 12.1)
         kind = request.form.get("kind", "run")
-        if kind not in ("run", "backfill"):
+        if kind not in ("run", "backfill") and kind not in TASKS:
             abort(400)
         try:
             label, path = sources[int(request.form.get("source", 0))]
         except (ValueError, IndexError):
             abort(400)
+        params = read_params(TASKS[kind], request.form) if kind in TASKS else {}
         try:
-            job = state["jobs"].start(kind, state["cfg"], label, path)
+            job = state["jobs"].start(kind, state["cfg"], label, path, params)
         except Busy:
             return jsonify({"error": "A run is already in progress."}), 409
         return jsonify(job.to_json()), 202
@@ -380,6 +383,7 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
             raw_now = yaml.safe_load(fh) or {}
         return render_template("settings.html", errors=errors, form=form, cfg_path=cfg_path,
                                all_cats=VALID_CATS, raw_output_dir=raw_now.get("output_dir", "reports/"),
+                               tasks=list(TASKS.values()), job=state["jobs"].current, sources=sources,
                                **routing_panel())
 
     def routing_panel() -> dict:

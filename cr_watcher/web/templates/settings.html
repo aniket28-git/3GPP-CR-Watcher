@@ -46,6 +46,36 @@
   </div>
 </form>
 
+<h2 id="maintenance" style="margin-top:28px">Maintenance</h2>
+<p class="sub">The same steps as the command-line commands, for CRs stored before a phase existed or after you edit a file.
+The weekly run already does all of this for new CRs. One job at a time; you can keep using the other pages meanwhile.
+{% if sources %}Source: {{ sources[0][0] }}.{% endif %}</p>
+<input type="hidden" id="source" value="0">
+<div class="card maint">
+  <table>
+  {% for t in tasks %}
+  <tr class="task" data-row="{{ t.key }}">
+    <td class="nowrap" style="width:230px"><button class="btn{{ ' primary' if loop.first }}" data-kind="{{ t.key }}">{{ t.label }}</button></td>
+    <td>{{ t.help }}
+      <div class="muted" style="margin-top:4px; display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center">
+        {% if t.limit is not none %}<label>Newest <input type="number" data-param="limit" value="{{ t.limit }}" min="1" max="{{ t.max_limit }}" style="width:80px"></label>{% endif %}
+        {% if t.no_ai_option %}<label><input type="checkbox" data-param="no_ai"> no AI</label>{% endif %}
+        {% if t.retry_option %}<label><input type="checkbox" data-param="retry"> also retry "not available"</label>{% endif %}
+        {% if t.network %}<span>downloads from 3GPP</span>{% endif %}
+        {% if t.uses_ai %}<span>uses AI{{ " (key needed)" if not t.no_ai_option }}</span>{% endif %}
+      </div>
+    </td>
+  </tr>
+  {% endfor %}
+  </table>
+  <div id="jobbox" style="display:none; margin-top:12px">
+    <div class="progress"><div id="bar"></div></div>
+    <div class="runmsg"><span id="msg"></span><span id="elapsed"></span></div>
+    <pre class="log" id="log"></pre>
+    <div id="result"></div>
+  </div>
+</div>
+
 <h2 id="routing" style="margin-top:28px">Routing (Phase 9)</h2>
 <p class="sub">Read-only here: edit these two files in a text editor; the next run re-routes. Manual reassignments are always kept.</p>
 {% if routing_error %}<div class="flash bad"><strong>Routing files have a problem:</strong> {{ routing_error }}</div>
@@ -74,4 +104,12 @@
 {% for name, (path, text) in routing_files.items() %}
 <div class="card"><h2>{{ name }}.yaml <span class="muted">· {{ path }}</span></h2><pre class="yaml">{{ text }}</pre></div>
 {% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.CRW = { csrf: "{{ csrf_token }}", job: {{ (job.to_json() if job else None)|tojson }},
+                 digestUrl: "{{ url_for('digest', run_id=0) }}".replace(/0$/, ""), page: "settings" };
+</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 {% endblock %}

@@ -40,7 +40,7 @@
   {% elif routing_error %}
     <p class="empty">Routing is not set up: {{ routing_error }}</p>
   {% else %}
-    <p class="empty">Not routed yet. CRs are routed in the weekly run; for older ones run <code>.venv\Scripts\python -m cr_watcher route</code>.</p>
+    <p class="empty">Not routed yet. CRs are routed in the weekly run; for older ones use <a href="{{ url_for('settings') }}#maintenance">Settings → Maintenance → Re-route</a>.</p>
   {% endif %}
 </div>
 
@@ -136,8 +136,8 @@
   {% if shown %}{{ cover_block(covers[shown.rev], shown) }}
   {% elif covers.get(latest.rev) %}{{ cover_block(covers[latest.rev], latest) }}
   {% elif not latest.wg_doc %}<p class="empty">No WG TDoc listed for this CR, so there is no cover sheet to read.</p>
-  {% else %}<p class="empty">Not read yet. New CRs get their cover sheet in the weekly run; for older ones run
-    <code>.venv\Scripts\python -m cr_watcher covers</code>.</p>{% endif %}
+  {% else %}<p class="empty">Not read yet. New CRs get their cover sheet in the weekly run; for older ones use
+    <a href="{{ url_for('settings') }}#maintenance">Settings → Maintenance → Read cover sheets</a>.</p>{% endif %}
   {% for r in with_cover[:-1]|reverse %}
   <details style="margin-top:10px"><summary>Cover sheet of rev {{ r.rev }} ({{ r.wg_doc }})</summary>{{ cover_block(covers[r.rev], r) }}</details>
   {% endfor %}
@@ -166,8 +166,8 @@
   {% elif a %}
     <p class="empty">AI unavailable: {{ a.error }}. It is retried on the next run.</p>
   {% else %}
-    <p class="empty">No AI summary yet{% if not shown %} (it needs a cover sheet){% endif %}. New CRs get one in the weekly run; for older ones run
-      <code>.venv\Scripts\python -m cr_watcher summarize</code>.</p>
+    <p class="empty">No AI summary yet{% if not shown %} (it needs a cover sheet){% endif %}. New CRs get one in the weekly run; for older ones use
+      <a href="{{ url_for('settings') }}#maintenance">Settings → Maintenance → AI summaries</a>.</p>
   {% endif %}
 
   <details style="margin-top:12px"{% if a and a.overrides %} open{% endif %}><summary>Correct a value</summary>
@@ -241,7 +241,7 @@
     {% endif %}
     <p class="muted" style="margin:8px 0 0">Built {{ disc.created_at|when }}{% if disc.model %} · {{ disc.model }}{% endif %}.</p>
   {% else %}
-    <p class="empty">Not read yet. New CRs get this in the weekly run; for older ones run <code>.venv\Scripts\python -m cr_watcher discussions</code>.</p>
+    <p class="empty">Not read yet. New CRs get this in the weekly run; for older ones use <a href="{{ url_for('settings') }}#maintenance">Settings → Maintenance → Read meeting notes</a>.</p>
   {% endif %}
 </div>
 
