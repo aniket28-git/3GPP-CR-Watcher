@@ -50,6 +50,9 @@ class Config:
     mail: dict = field(default_factory=dict)
     # Phase 12: read chair notes / meeting reports for new CRs (one meeting folder per WG meeting)
     discussions: bool = True
+    # Phase 12.9: your SW releases and their due dates, for the Releases page, e.g.
+    # {"R25.1": "2027-03-31"}. Optional: without a date a release is listed but never "overdue".
+    sw_releases: dict = field(default_factory=dict)
 
     def mail_opt(self, key: str, default=None):
         """One mail: setting with its default (keeps the defaults in one place)."""
@@ -115,4 +118,6 @@ def load_config(path: str | Path | None = None) -> Config:
         product_file=rel(raw.get("product_file"), "product.yaml"),
         mail=dict(raw.get("mail") or {}),
         discussions=bool(raw.get("discussions", True)),
+        # YAML turns 2027-03-31 into a date object; keep everything as text "YYYY-MM-DD"
+        sw_releases={str(k): (str(v) if v is not None else "") for k, v in (raw.get("sw_releases") or {}).items()},
     )

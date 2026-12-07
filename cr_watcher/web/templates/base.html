@@ -16,6 +16,7 @@
     <a href="{{ url_for('digests') }}" class="{{ 'active' if ep in ('digests', 'digest') }}">Digests</a>
     <a href="{{ url_for('queue_index') }}" class="{{ 'active' if ep in ('queue_index', 'queue') }}">My queue</a>
     <a href="{{ url_for('crs') }}" class="{{ 'active' if ep in ('crs', 'cr_detail') }}">Search CRs</a>
+    <a href="{{ url_for('releases_page') }}" class="{{ 'active' if ep == 'releases_page' }}">Releases</a>
     <a href="{{ url_for('impact_page') }}" class="{{ 'active' if ep == 'impact_page' }}">Impact</a>
     <a href="{{ url_for('outbox') }}" class="{{ 'active' if ep == 'outbox' }}">Outbox</a>
     <a href="{{ url_for('settings') }}" class="{{ 'active' if ep == 'settings' }}">Settings</a>

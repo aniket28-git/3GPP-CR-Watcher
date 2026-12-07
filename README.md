@@ -285,6 +285,33 @@ A passage is each paragraph that mentions one of the CR's TDoc numbers, plus up 
 
 Set `discussions: false` in `config.yaml` to switch the step off.
 
+## Release readiness (Phase 12.9)
+
+**Releases** in the menu answers "what does each SW release still have to carry from 3GPP?".
+
+* **Planning a CR for a release:** decide it **Needs implementation** and type the target SW release (for example `R25.1`) in the detail box. It then appears under that release.
+* **Statuses:**
+
+  | Status | Meaning |
+  |---|---|
+  | **done** | the decision was changed to **Already implemented** (the code reference is shown) |
+  | **open** | still to do; "new revision" or "revisit due" is noted when it applies |
+  | **overdue** | open, and the release's due date has passed |
+  | **dropped** | later decided **Not applicable** |
+
+* **Each release** shows a progress bar, counts, and a **Mark implemented** button on every open CR. The button opens the CR page's decision box.
+* **Approved at plenary, not decided yet** lists the CRs that are already in the 3GPP specs but that no lead has looked at. This is the compliance gap.
+
+Add your releases and due dates to `config.yaml` to show them in that order and get "overdue" marks:
+
+```yaml
+sw_releases:
+  R25.1: 2027-03-31
+  R25.2: 2027-06-30
+```
+
+Releases typed by leads but missing from the list are still shown, just without a date. CRs planned without a release name are grouped under "No target release given".
+
 ## Search inside the changes (Phase 12.8)
 
 **Search CRs** has a second text box, **Words in the changes**. It finds CRs by the exact text they change, not just by their title. For example `T304`, `RRCReconfiguration` or `PDCP SN gap` lists every stored CR whose tracked changes contain those words, together with the first matching paragraph, its clause and the hit highlighted.
