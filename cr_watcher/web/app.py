@@ -448,6 +448,19 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         return render_template("message.html", title="Not allowed",
                                text="The request was refused (missing or wrong security token). Reload the page and try again."), 403
 
+    # ---- Phase 12.6: impact page ---------------------------------------------------------------
+    @app.get("/impact")
+    def impact_page():
+        from cr_watcher.impact import DEFAULT_MINUTES, compute
+        try:
+            minutes = max(1, min(int(request.args.get("minutes", DEFAULT_MINUTES)), 240))
+        except ValueError:
+            minutes = DEFAULT_MINUTES
+        owners = routing_files()[0]
+        with Store(state["cfg"].db_path) as st:
+            m = compute(st, state["cfg"], owners, minutes)
+        return render_template("impact.html", m=m)
+
     # ---- Phase 11: weekly overview ("This week") ------------------------------------------
     @app.get("/overview")
     @app.get("/overview/<int:run_id>")
