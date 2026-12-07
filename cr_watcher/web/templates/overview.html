@@ -11,5 +11,5 @@
 {% else %}<p class="empty">No weekly run yet. Run one from the dashboard.</p>{% endif %}
 </div>
 <p class="muted">Search with “Run” = {{ run_id }} lists every CR of this run.
-  The narrative is rebuilt with <code>.venv\Scripts\python -m cr_watcher narrative --force</code>.</p>
+  Rebuild the narrative with <a href="{{ url_for('settings') }}#maintenance">Settings → Maintenance → Rebuild overview narrative</a>.</p>
 {% endblock %}
