@@ -2,10 +2,14 @@
 {% block title %}Search CRs{% endblock %}
 {% block content %}
 <h1>Search CRs</h1>
-<p class="sub">All stored CR revisions. Text search covers title, work item, TDoc numbers, source companies and the CR number.</p>
+<p class="sub">All stored CR revisions. "Text" searches title, work item, TDoc numbers, source companies and the CR number;
+  "Words in the changes" searches the exact text the CRs change (e.g. T304, RRCReconfiguration, "shall not").</p>
 
 <form class="card filters" method="get">
   <label>Text<input type="text" name="q" value="{{ filters.q }}" placeholder="e.g. NTN, R2-2609413, Qualcomm" size="26"></label>
+  <label>Words in the changes<input type="text" name="ctext" value="{{ filters.ctext }}" placeholder="e.g. T304, PDCP SN gap" size="22"></label>
+  <label>Look in
+    <select name="cpart">{% for k, label in parts.items() %}<option value="{{ k }}" {{ 'selected' if (filters.cpart or 'changed') == k }}>{{ label }}</option>{% endfor %}</select></label>
   {% for col, label in [("gen", "Generation"), ("layer", "Layer"), ("feature", "Feature"), ("spec", "Spec"), ("release", "Release"), ("category", "Cat"), ("wg_status", "WG status"), ("tsg_status", "TSG status"), ("owner", "Owner"), ("prefiltered", "Pre-filtered")] %}
   <label>{{ label }}
     <select name="{{ col }}">
@@ -31,6 +35,8 @@
       <td class="nowrap">{{ r.release }}</td>
       <td>{{ r.title }}<div class="muted">{{ r.wi }}</div>
           <div>{% for g in r.tags.generation %}<a class="tag g" href="{{ url_for('crs', gen=g) }}">{{ g }}</a>{% endfor %}{% for l in r.tags.layer %}<a class="tag l" href="{{ url_for('crs', layer=l) }}">{{ l }}</a>{% endfor %}{% for f in r.tags.feature %}<a class="tag f" href="{{ url_for('crs', feature=f) }}">{{ f }}</a>{% endfor %}</div>
+          {% if r.match %}<div class="cmatch"><span class="muted">{{ r.match.hits }} match{{ "" if r.match.hits == 1 else "es" }} in the changes{% if r.match.clause %} · {{ r.match.clause }}{% endif %}</span><br>
+            {%- for kind, pieces in r.match.segments %}{% set tag = "ins" if kind == "ins" else ("del" if kind == "del" else "span") %}<{{ tag }} class="{{ 'd-ins' if kind == 'ins' else ('d-del' if kind == 'del' else '') }}">{% for text, hit in pieces %}{% if hit %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}</{{ tag }}>{% endfor %}</div>{% endif %}
           {% if r.route %}<div class="muted">→ {{ r.route.owner_lead or r.route.owner }}{% if r.route.source == "lead" %} ✎{% endif %}{% if r.route.prefiltered %} · <span class="pre-badge">pre-filtered: {{ r.route.reason }}</span>{% endif %}</div>{% endif %}</td>
       <td class="nowrap"><a href="{{ tdoc_view.format(r.wg_doc) }}" target="_blank">{{ r.wg_doc }}</a><br>
           {% if r.wg_status %}<span class="st {{ status_class(r.wg_status) }}">{{ r.wg_status }}</span>{% endif %} <span class="muted">{{ r.wg_meeting }}</span></td>

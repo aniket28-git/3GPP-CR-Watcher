@@ -285,6 +285,20 @@ A passage is each paragraph that mentions one of the CR's TDoc numbers, plus up 
 
 Set `discussions: false` in `config.yaml` to switch the step off.
 
+## Search inside the changes (Phase 12.8)
+
+**Search CRs** has a second text box, **Words in the changes**. It finds CRs by the exact text they change, not just by their title. For example `T304`, `RRCReconfiguration` or `PDCP SN gap` lists every stored CR whose tracked changes contain those words, together with the first matching paragraph, its clause and the hit highlighted.
+
+**Look in** chooses where to match:
+
+| Option | Matches |
+|---|---|
+| **inserted or deleted text** (default) | words the CR adds or removes |
+| **inserted text** / **deleted text** | only one side |
+| **anywhere in a changed paragraph** | also the unchanged words around a change |
+
+It combines with all other filters (spec, owner, feature, …). Matching ignores case. It works on CRs whose text changes have been read (Phase 12.4).
+
 ## Monitor revisit dates (Phase 12.7)
 
 A **Monitor** decision can carry a revisit date (for example `2027-02-20`, after the next meeting). On that date the CR comes back:

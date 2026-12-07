@@ -106,6 +106,11 @@ def search_crs(con: sqlite3.Connection, f: dict, page: int) -> tuple[list[dict],
         cond = (f"EXISTS (SELECT 1 FROM cr_route rt WHERE rt.spec = cr.spec AND rt.cr_no = cr.cr_no "
                 f"AND rt.rev = cr.rev AND rt.prefiltered = 1) AND NOT {RESTORED_SQL}")
         where.append(cond if f["prefiltered"] == "yes" else f"NOT ({cond})")
+    # Phase 12.8: only CRs whose tracked text changes contain the words (keys found by changes.py)
+    if f.get("change_keys") is not None:
+        keys = ["|".join(k) for k in f["change_keys"]] or ["-none-"]
+        where.append(f"(spec || '|' || cr_no || '|' || rev) IN ({','.join('?' for _ in keys)})")
+        params += keys
     if f.get("q"):
         like = f"%{f['q']}%"
         where.append("(title LIKE ? OR wi LIKE ? OR wg_doc LIKE ? OR tsg_doc LIKE ? OR wg_source LIKE ? OR cr_no = ?)")

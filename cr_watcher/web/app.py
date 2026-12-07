@@ -173,11 +173,15 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
     def crs():
         filters = {k: request.args.get(k, "").strip() for k in
                    ("spec", "release", "category", "wg_status", "tsg_status", "q", "gen", "layer", "feature",
-                    "owner", "prefiltered", "run")}
+                    "owner", "prefiltered", "run", "ctext", "cpart")}
         page = max(request.args.get("page", 1, type=int), 1)
+        from cr_watcher.changes import PARTS, search_changes   # Phase 12.8: words inside the changes
+        if filters["cpart"] not in PARTS:
+            filters["cpart"] = ""
         con = db()
         try:
-            rows, total = q.search_crs(con, filters, page)
+            matches = search_changes(con, filters["ctext"], filters["cpart"] or "changed") if filters["ctext"] else None
+            rows, total = q.search_crs(con, {**filters, "change_keys": list(matches) if matches is not None else None}, page)
             options = {c: q.distinct(con, c) for c in ("spec", "release", "category", "wg_status", "tsg_status")}
             present_gen, present_layer = set(q.tag_values(con, "generation")), set(q.tag_values(con, "layer"))
             options["gen"] = [g for g in GENERATIONS if g in present_gen]
@@ -190,12 +194,13 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
             for r in rows:
                 r["tags"] = tags.get((r["spec"], r["cr_no"], r["rev"]), {"generation": [], "layer": [], "feature": []})
                 r["route"] = q.route_for(con, r["spec"], r["cr_no"], owners).get(r["rev"])
+                r["match"] = (matches or {}).get((r["spec"], r["cr_no"], r["rev"]))
         finally:
             con.close()
         pages = max((total + q.PAGE_SIZE - 1) // q.PAGE_SIZE, 1)
         args = {k: v for k, v in filters.items() if v}
         return render_template("crs.html", rows=rows, total=total, page=page, pages=pages,
-                               filters=filters, options=options, args=args)
+                               filters=filters, options=options, args=args, parts=PARTS)
 
     @app.get("/cr/<spec>/<cr_no>")
     def cr_detail(spec: str, cr_no: str):
