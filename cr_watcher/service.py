@@ -107,6 +107,24 @@ def backfill(cfg: Config, fetcher: Fetcher, specs: list[str], progress: Progress
     return result
 
 
+def newest_first(col: str) -> str:
+    """SQL ORDER BY terms for "newest WG TDoc first", fair across working groups.
+
+    TDoc numbers have different lengths per group (C1-266796 has 6 digits, R2-2609555
+    has 7), so comparing them as text - or even as numbers - puts one group first.
+    Instead each TDoc is ranked inside its own group (prefix before the dash) by its
+    number, and the ranks are interleaved: the newest TDoc of every group, then the
+    second newest of every group, and so on. "Newest 30" therefore includes RAN1, RAN2
+    and CT1 CRs alike.
+
+    SQL idiom: ROW_NUMBER() OVER (PARTITION BY g ORDER BY x) numbers the rows 1, 2, 3 ...
+    separately for each value of g (like a per-group counter); SQLite allows it in ORDER BY.
+    """
+    group = f"substr({col}, 1, instr({col}, '-'))"
+    number = f"CAST(substr({col}, instr({col}, '-') + 1) AS INTEGER)"
+    return f"ROW_NUMBER() OVER (PARTITION BY {group} ORDER BY {number} DESC), {number} DESC"
+
+
 def make_downloader(cfg: Config, fetcher: Fetcher) -> TDocDownloader:
     """TDoc downloader matching the fetcher: offline runs look for saved zips instead.
 
@@ -257,8 +275,8 @@ def covers(cfg: Config, downloader: TDocDownloader, specs: Optional[list[str]] =
     if specs:
         sql += f" AND c.spec IN ({','.join('?' for _ in specs)})"
         args += specs
-    # Newest first across groups: compare the number after the dash (R2-2509476 -> 2509476).
-    sql += " ORDER BY substr(c.wg_doc, instr(c.wg_doc, '-') + 1) DESC LIMIT ?"
+    # Newest first, interleaved across working groups (see newest_first).
+    sql += f" ORDER BY {newest_first('c.wg_doc')} LIMIT ?"
     args.append(limit)
     with Store(cfg.db_path) as st:
         keys = [tuple(r) for r in st.db.execute(sql, args).fetchall()]
@@ -296,7 +314,7 @@ def summarize_stored(cfg: Config, llm: Optional[LlmClient] = None, specs: Option
     if specs:
         sql += f" AND v.spec IN ({','.join('?' for _ in specs)})"
         args += specs
-    sql += " ORDER BY substr(v.wg_doc, instr(v.wg_doc, '-') + 1) DESC LIMIT ?"
+    sql += f" ORDER BY {newest_first('v.wg_doc')} LIMIT ?"
     args.append(limit)
     with Store(cfg.db_path) as st:
         keys = [tuple(r) for r in st.db.execute(sql, args).fetchall()]
@@ -309,7 +327,7 @@ def route_stored(cfg: Config, llm: Optional[LlmClient] = None, limit: int = 200,
     client = (llm if llm is not None else make_client(cfg)[0]) if use_ai else None
     with Store(cfg.db_path) as st:
         keys = [tuple(r) for r in st.db.execute(
-            "SELECT spec, cr_no, rev FROM cr_cover ORDER BY substr(wg_doc, instr(wg_doc, '-') + 1) DESC LIMIT ?",
+            f"SELECT spec, cr_no, rev FROM cr_cover ORDER BY {newest_first('wg_doc')} LIMIT ?",
             (limit,)).fetchall()]
         keys = list(dict.fromkeys(keys + list(st.routes_by_key().keys())))
         return route_all(st, cfg, keys, client)
@@ -339,10 +357,21 @@ def narrative_for_run(cfg: Config, run_id: Optional[int] = None, llm: Optional[L
 
 def discussions_stored(cfg: Config, fetcher: Fetcher, limit: int = 30, force: bool = False,
                        llm: Optional[LlmClient] = None, use_ai: bool = True) -> DiscussionStats:
-    """Discussions for the newest stored CRs (by WG TDoc), e.g. for the 10-CR check of Phase 12."""
+    """Discussions for the `limit` newest stored CRs (by WG TDoc), e.g. for the 10-CR check of Phase 12.
+
+    `limit` counts CRs, not revisions: a discussion belongs to a CR's newest revision and covers
+    all its revisions, so several revisions of one CR would otherwise use up the limit.
+    """
     client = (llm if llm is not None else make_client(cfg)[0]) if use_ai else None
     with Store(cfg.db_path) as st:
-        keys = [tuple(r) for r in st.db.execute(
+        rows = st.db.execute(
             "SELECT spec, cr_no, rev FROM cr WHERE wg_doc <> '' AND wg_meeting <> '' "
-            "ORDER BY substr(wg_doc, instr(wg_doc, '-') + 1) DESC LIMIT ?", (limit,))]
+            f"ORDER BY {newest_first('wg_doc')}")
+        keys, seen = [], set()
+        for spec, cr_no, rev in rows:          # first `limit` distinct CRs in that order
+            if (spec, cr_no) not in seen:
+                seen.add((spec, cr_no))
+                keys.append((spec, cr_no, rev))
+                if len(keys) == limit:
+                    break
         return discuss(st, cfg, keys, make_meeting_source(cfg, fetcher), client, force=force)
