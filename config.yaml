@@ -117,3 +117,11 @@ mail:
 # For new CRs, read the chair notes and meeting report of their WG meetings (cached in
 # data/cache/meetings) and summarise who supported or objected. false = switch off.
 discussions: true
+
+# ---- Phase 12.9: SW releases for the "Releases" page --------------------------------
+# A lead who decides "Needs implementation" types the target SW release (e.g. R25.1).
+# List your releases here with their due date to see them in order and get "overdue"
+# marks; releases typed by leads but missing here are still shown, without a date.
+sw_releases: {}
+#  R25.1: 2027-03-31
+#  R25.2: 2027-06-30

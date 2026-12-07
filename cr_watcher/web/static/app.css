@@ -266,3 +266,15 @@ tr.qrow.done td { background: #f3fbf5; color: var(--muted); }
 .cmatch { margin: 6px 0 2px; padding: 6px 9px; background: #fbfcfe; border: 1px solid #edf0f5; border-radius: 8px;
           font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
 .cmatch mark { background: #fff1a8; color: inherit; padding: 0 1px; border-radius: 2px; font-weight: 600; }
+
+/* Phase 12.9: release readiness */
+.rel-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+.rel-head h2 { margin: 0; font-size: 19px; }
+.rel-counts { margin-left: auto; font-size: 13.5px; }
+.relbar { height: 8px; background: #eef1f6; border-radius: 5px; overflow: hidden; margin: 10px 0 12px; }
+.relbar > span { display: block; height: 100%; background: var(--ok); }
+.badge { font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.badge.bad { background: var(--bad-soft); color: var(--bad); } .badge.warn { background: var(--warn-soft); color: var(--warn); }
+.rs { font-size: 11.5px; font-weight: 700; text-transform: uppercase; padding: 1px 8px; border-radius: 999px; }
+.rs.open { background: #fff1e5; color: #9a3412; } .rs.done { background: var(--ok-soft); color: var(--ok); }
+.rs.dropped { background: #eaeef2; color: var(--muted); } .rs.overdue { background: var(--bad-soft); color: var(--bad); }

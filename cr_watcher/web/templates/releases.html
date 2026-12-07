@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Releases{% endblock %}
+{% block content %}
+<h1>Release readiness</h1>
+<p class="sub">CRs a lead decided “Needs implementation”, grouped by the target SW release typed with the decision.
+  A CR is <strong>done</strong> once its decision is changed to “Already implemented”.
+  {% if r.totals.planned %}{{ r.totals.planned }} planned · {{ r.totals.open }} open{% if r.totals.overdue %} · <span style="color:var(--bad)">{{ r.totals.overdue }} overdue</span>{% endif %}.{% endif %}</p>
+
+{% if not r.releases %}
+<div class="card"><p class="empty">No CR is planned for a release yet. When a lead decides “Needs implementation” and types the target SW release
+  (e.g. R25.1), the CR appears here. Add your releases and due dates under <code>sw_releases:</code> in config.yaml to see them in order with “overdue” marks.</p></div>
+{% endif %}
+
+{% for rel in r.releases %}
+<div class="card release">
+  <div class="rel-head">
+    <h2>{{ rel.name }}</h2>
+    {% if rel.due %}<span class="muted">due {{ rel.due.strftime("%d %b %Y") }}</span>
+      {% if rel.late %}<span class="badge bad">past due date</span>{% elif rel.days_left <= 30 %}<span class="badge warn">{{ rel.days_left }} days left</span>{% endif %}
+    {% elif rel.name != "No target release given" %}<span class="muted">no due date in config.yaml</span>{% endif %}
+    <span class="rel-counts">{{ rel.counts.done }} done · {{ rel.counts.open }} open{% if rel.overdue %} · <strong style="color:var(--bad)">{{ rel.overdue }} overdue</strong>{% endif %}{% if rel.counts.dropped %} · {{ rel.counts.dropped }} dropped{% endif %}</span>
+  </div>
+  {% if rel.pct is not none %}<div class="relbar" title="{{ rel.pct }}% done"><span style="width:{{ rel.pct }}%"></span></div>{% endif %}
+  {% if rel.rows %}
+  <div class="scroll"><table>
+    <tr><th>Status</th><th>CR</th><th>Title</th><th>Owner</th><th>Planned</th><th>3GPP</th><th></th></tr>
+    {% for row in rel.rows %}{% set it = row.item %}
+    <tr>
+      <td class="nowrap"><span class="rs {{ 'overdue' if row.overdue else row.status }}">{{ "overdue" if row.overdue else row.status }}</span>
+        {% if row.status == "open" and row.state != "decided" %}<div class="muted">{{ {"reopened": "new revision", "revisit": "revisit due", "open": "new revision"}.get(row.state, row.state) }}</div>{% endif %}</td>
+      <td class="nowrap"><a href="{{ url_for('cr_detail', spec=it.key[0], cr_no=it.key[1]) }}"><strong>{{ it.key[0] }} CR {{ it.key[1] }}</strong></a><br><span class="muted">rev {{ it.key[2] }} · Cat {{ it.cr.category }}</span></td>
+      <td>{{ it.cr.title }}{% if row.current and row.current.decision == "Already implemented" and row.current.detail %}<div class="muted">code: {{ row.current.detail }}</div>{% endif %}</td>
+      <td class="nowrap">{{ owners.lead(it.owner) if owners else it.owner }}</td>
+      <td class="nowrap muted">{{ row.planned.decided_by }}<br>{{ row.planned.decided_at|when }}</td>
+      <td class="nowrap">{% if it.cr.tsg_status %}<span class="st {{ status_class(it.cr.tsg_status) }}">{{ it.cr.tsg_status }}</span> <span class="muted">{{ it.cr.tsg_meeting }}</span>{% elif it.cr.wg_status %}<span class="st {{ status_class(it.cr.wg_status) }}">{{ it.cr.wg_status }}</span> <span class="muted">WG</span>{% endif %}</td>
+      <td class="nowrap">{% if row.status == "open" %}<a class="btn small" href="{{ url_for('cr_detail', spec=it.key[0], cr_no=it.key[1]) }}#decision" title="Open the CR page and choose Already implemented with the code reference">Mark implemented</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No CR planned for this release yet.</p>{% endif %}
+</div>
+{% endfor %}
+
+<div class="card">
+  <h2>Approved at plenary, not decided yet <span class="muted">· {{ r.gap|length }}</span></h2>
+  <p class="muted" style="margin-top:0">These CRs are already part of the 3GPP specs (approved at a TSG plenary) but no lead has decided about them.</p>
+  {% if r.gap %}
+  <div class="scroll"><table>
+    <tr><th>CR</th><th>Title</th><th>Owner</th><th>TSG</th></tr>
+    {% for it in r.gap %}
+    <tr><td class="nowrap"><a href="{{ url_for('cr_detail', spec=it.key[0], cr_no=it.key[1]) }}">{{ it.key[0] }} CR {{ it.key[1] }}</a> <span class="muted">rev {{ it.key[2] }}</span></td>
+      <td>{{ it.cr.title }}</td>
+      <td class="nowrap"><a href="{{ url_for('queue', module=it.owner) }}">{{ owners.lead(it.owner) if owners else it.owner }}</a></td>
+      <td class="nowrap"><span class="st ok">approved</span> <span class="muted">{{ it.cr.tsg_meeting }}</span></td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="empty">None – every approved CR has a decision.</p>{% endif %}
+</div>
+{% endblock %}

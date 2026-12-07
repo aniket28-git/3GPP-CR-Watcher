@@ -453,6 +453,15 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         return render_template("message.html", title="Not allowed",
                                text="The request was refused (missing or wrong security token). Reload the page and try again."), 403
 
+    # ---- Phase 12.9: release readiness -----------------------------------------------------------
+    @app.get("/releases")
+    def releases_page():
+        from cr_watcher.readiness import compute as readiness
+        owners = routing_files()[0]
+        with Store(state["cfg"].db_path) as st:
+            r = readiness(st, state["cfg"], owners)
+        return render_template("releases.html", r=r, owners=owners)
+
     # ---- Phase 12.6: impact page ---------------------------------------------------------------
     @app.get("/impact")
     def impact_page():
