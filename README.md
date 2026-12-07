@@ -285,6 +285,21 @@ A passage is each paragraph that mentions one of the CR's TDoc numbers, plus up 
 
 Set `discussions: false` in `config.yaml` to switch the step off.
 
+## Deciding from the queue (Phase 12.5)
+
+In **My queue**, every CR in the "To decide" tab has four buttons: **Implemented**, **Needs impl.**, **N/A** and **Monitor**. One click records the decision with the name from the "Your name" box (remembered in the browser), and the row turns green. No page reload is needed.
+
+Keyboard shortcuts (not while typing in a field):
+
+| Key | Does |
+|---|---|
+| `J` / `K` (or ↓ / ↑) | next / previous CR |
+| `1` `2` `3` `4` | Already implemented / Needs implementation / Not applicable / Monitor |
+| `X` | tick the row for a bulk action |
+| `Enter` | open the CR page |
+
+The rules are the same as on the CR page: a name is required, a "Monitor" revisit date must be a real date, and only CRs in this queue can be decided here. To add a code reference, a target release or a comment, open the CR page.
+
 ## What changes in the spec (Phase 12.4)
 
 The CR page shows the **exact text the CR changes**, grouped by clause, like a code diff: <ins>inserted</ins> and ~~deleted~~ words with a little unchanged text around them. It comes word for word from the author's Word "track changes" in the CR's TDoc, not from the AI.

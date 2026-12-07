@@ -24,7 +24,15 @@
   {% endfor %}
 </div>
 
-<form method="post" action="{{ url_for('queue_bulk', module=module) }}">
+{% if tab == "todo" and items %}
+<div class="keys" id="keyhelp">
+  <span id="qstatus" role="status" aria-live="polite"></span>
+  <span class="muted">Keyboard: <kbd>J</kbd>/<kbd>K</kbd> next/previous · <kbd>1</kbd> Already implemented · <kbd>2</kbd> Needs implementation ·
+    <kbd>3</kbd> Not applicable · <kbd>4</kbd> Monitor · <kbd>X</kbd> select · <kbd>Enter</kbd> open</span>
+</div>
+{% endif %}
+<form method="post" action="{{ url_for('queue_bulk', module=module) }}" id="queueform"
+      data-decide-url="{{ url_for('queue_decide', module=module) }}" data-csrf="{{ csrf_token }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="tab" value="{{ tab }}">
 <div class="card" style="padding:0;overflow-x:auto">
 {% if items %}
@@ -32,7 +40,7 @@
   <tr><th><input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll('input[name=sel]').forEach(function(c){c.checked=this.checked}.bind(this))"></th>
       <th>Impact</th><th>CR</th><th>Gen · layers</th><th>Title</th><th>Suggested action <span class="ai-lbl">AI</span></th><th>Stage</th><th>{{ "Decision" if tab == "decided" else ("Reason" if tab == "prefiltered" else "") }}</th></tr>
   {% for i in items %}
-  <tr>
+  <tr class="qrow" data-key="{{ i.key|join('|') }}" data-url="{{ url_for('cr_detail', spec=i.key[0], cr_no=i.key[1]) }}">
     <td><input type="checkbox" name="sel" value="{{ i.key|join('|') }}" aria-label="Select {{ i.label }}"></td>
     <td><span class="imp {{ i.level or 'unrated' }}">{{ i.level or "not rated" }}</span></td>
     <td class="nowrap"><a href="{{ url_for('cr_detail', spec=i.key[0], cr_no=i.key[1]) }}"><strong>{{ i.key[0] }} CR {{ i.key[1] }}</strong></a><br>
@@ -42,7 +50,11 @@
     <td>{{ ((i.ai or {}).action or {}).value or "–" }}</td>
     <td class="nowrap">{% if i.cr.tsg_status %}<span class="st {{ status_class(i.cr.tsg_status) }}">{{ i.cr.tsg_status }}</span> <span class="muted">{{ i.cr.tsg_meeting }}</span>{% elif i.cr.wg_status %}<span class="st {{ status_class(i.cr.wg_status) }}">{{ i.cr.wg_status }}</span> <span class="muted">WG</span>{% endif %}</td>
     <td>{% if tab == "decided" and i.state.decision %}<strong>{{ i.state.decision.decision }}</strong><div class="muted">{{ i.state.decision.decided_by }}, {{ i.state.decision.decided_at|when }}</div>
-        {% elif tab == "prefiltered" %}{{ i.route.reason }}{% else %}<a class="btn small" href="{{ url_for('cr_detail', spec=i.key[0], cr_no=i.key[1]) }}#decision">Open</a>{% endif %}</td>
+        {% elif tab == "prefiltered" %}{{ i.route.reason }}{% else %}
+        <div class="quick" role="group" aria-label="Decide {{ i.label }}">
+          {% for d in decisions %}<button type="button" class="qd" data-decision="{{ d }}" title="{{ d }} (key {{ loop.index }})">{{ quick_labels[d] }}</button>{% endfor %}
+          <a class="qopen" href="{{ url_for('cr_detail', spec=i.key[0], cr_no=i.key[1]) }}#decision" title="Open the CR page (Enter)">Open</a>
+        </div>{% endif %}</td>
   </tr>
   {% endfor %}
 </table>
@@ -61,3 +73,5 @@
 </div>
 </form>
 {% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='queue.js') }}"></script>{% endblock %}
