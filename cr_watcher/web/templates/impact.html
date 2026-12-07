@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Impact{% endblock %}
+{% block content %}
+{% set c, r, ro, d = m.coverage, m.reading, m.routing, m.decisions %}
+<h1>Impact</h1>
+<p class="sub">What the tool has done so far, counted from its own database{% if c.since %} since {{ c.since.strftime("%d %b %Y") }} ({{ c.days }} days){% endif %}.
+  Only the reading time is an estimate, based on the minutes per CR you enter below.</p>
+
+<div class="impact-hero card">
+  <p>The tool watches <strong>{{ c.specs }} specs</strong> and {{ "{:,}".format(c.crs) }} CRs. It has read
+    <strong>{{ r.covers }} cover sheet{{ "" if r.covers == 1 else "s" }}</strong>{% if r.changes %}, extracted the exact text changes of <strong>{{ r.changes }} CR{{ "" if r.changes == 1 else "s" }}</strong>{% endif %}{% if r.discussions %}
+    and found the meeting discussion of <strong>{{ r.discussions }}</strong>{% endif %}, and routed <strong>{{ ro.routed }} CR{{ "" if ro.routed == 1 else "s" }}</strong> to their module lead{% if ro.right_first is not none %},
+    <strong>{{ ro.right_first }}%</strong> of them right first time{% endif %}.
+    {% if d.total %}Leads have recorded <strong>{{ d.total }} decision{{ "" if d.total == 1 else "s" }}</strong>{% if d.median_days is not none %}, in a median of <strong>{{ d.median_days }} days</strong> after the CR appeared{% endif %}.{% else %}No decisions are recorded yet: the decision numbers below start once leads decide.{% endif %}</p>
+  <form method="get" class="minutes">
+    <label>Manual reading time per CR (your estimate)
+      <input type="number" name="minutes" value="{{ r.minutes }}" min="1" max="240" style="width:80px"> minutes</label>
+    <button class="btn small" type="submit">Recalculate</button>
+    <span class="saved">≈ <strong>{{ r.hours_saved }} hours</strong> of reading done by the tool</span>
+  </form>
+</div>
+
+<div class="stats">
+  <div class="card stat"><div class="k">Changes detected</div><div class="v">{{ c.changes }}</div><div class="hint">in {{ c.weekly_runs }} weekly run{{ "" if c.weekly_runs == 1 else "s" }}</div></div>
+  <div class="card stat"><div class="k">Cover sheets read</div><div class="v">{{ r.covers }}</div><div class="hint">of {{ r.covers_tried }} tried</div></div>
+  <div class="card stat"><div class="k">Routed right first time</div><div class="v">{{ (ro.right_first ~ "%") if ro.right_first is not none else "–" }}</div><div class="hint">{{ ro.reassigned }} of {{ ro.routed }} reassigned by a lead</div></div>
+  <div class="card stat"><div class="k">Median days to decide</div><div class="v">{{ d.median_days if d.median_days is not none else "–" }}</div><div class="hint">{{ d.open }} open · {{ d.waiting }} waiting &gt; 7 days</div></div>
+</div>
+
+<div class="grid two" style="margin-top:18px">
+  <div class="card">
+    <h2>Decisions per week</h2>
+    {% if d.total %}
+    {% for b in d.per_week %}<div class="hbar"><span class="hl">{{ b.label }}</span><span class="track"><span style="width:{{ b.pct }}%"></span></span><span class="hn">{{ b.n }}</span></div>{% endfor %}
+    <h2 style="margin-top:18px">Current decision per CR</h2>
+    {% for b in d.kinds %}<div class="hbar"><span class="hl">{{ b.label }}</span><span class="track k"><span style="width:{{ b.pct }}%"></span></span><span class="hn">{{ b.n }}</span></div>{% endfor %}
+    {% else %}<p class="empty">No decisions yet. Once leads use My queue or the email links, this shows how many CRs are decided each week and how.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Changes found per weekly run</h2>
+    {% if m.runs %}
+    {% for b in m.runs %}<div class="hbar"><span class="hl">{{ b.label }}</span><span class="track c"><span style="width:{{ b.pct }}%"></span></span><span class="hn">{{ b.n }}</span></div>{% endfor %}
+    {% else %}<p class="empty">No weekly run yet. Each Monday run adds a bar here.</p>{% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Work the tool does instead of a person</h2>
+  <div class="scroll"><table>
+    <tr><th>What</th><th class="num">Count</th><th>Without the tool</th></tr>
+    <tr><td>CR lists checked for changes</td><td class="num">{{ c.specs }} specs × {{ c.weekly_runs }} runs</td><td>Open each spec's CR list on the portal every week</td></tr>
+    <tr><td>Cover sheets read</td><td class="num">{{ r.covers }}</td><td>Download and unzip each TDoc, read the cover page</td></tr>
+    <tr><td>Text changes extracted</td><td class="num">{{ r.changes }}{% if r.changed_words %} <span class="muted">({{ "{:,}".format(r.changed_words) }} words)</span>{% endif %}</td><td>Scroll through the Word file to find the tracked changes</td></tr>
+    <tr><td>Meeting discussions found</td><td class="num">{{ r.discussions }}{% if r.meetings %} <span class="muted">({{ r.meetings }} meetings)</span>{% endif %}</td><td>Search chair notes and meeting reports for each TDoc</td></tr>
+    <tr><td>CRs routed to an owner</td><td class="num">{{ ro.routed }} <span class="muted">({{ ro.by_rule }} by rule{% if ro.by_ai %}, {{ ro.by_ai }} AI{% endif %}{% if ro.fallback %}, {{ ro.fallback }} fallback{% endif %})</span></td><td>Work out which lead owns each CR and forward it</td></tr>
+    <tr><td>Pre-filtered as not concerning the product</td><td class="num">{{ ro.prefiltered }}</td><td>Read them anyway to find out</td></tr>
+    <tr><td>AI summaries with impact per layer</td><td class="num">{{ r.ai }}</td><td>Write a summary for the team</td></tr>
+  </table></div>
+</div>
+{% endblock %}

@@ -245,3 +245,15 @@ tr.qrow.done td { background: #f3fbf5; color: var(--muted); }
 .keys kbd { font: 600 11.5px Consolas, monospace; border: 1px solid #cfd6e0; border-bottom-width: 2px; border-radius: 4px;
             padding: 0 5px; background: #fff; color: var(--ink); }
 #qstatus { font-weight: 600; } #qstatus.ok { color: var(--ok); } #qstatus.bad { color: var(--bad); }
+
+/* Phase 12.6: impact page */
+.impact-hero p { font-size: 16px; line-height: 1.65; margin: 0 0 14px; }
+.impact-hero .minutes { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; }
+.impact-hero .minutes label { color: var(--muted); font-size: 13.5px; }
+.impact-hero .saved { font-size: 15px; margin-left: auto; }
+.hbar { display: grid; grid-template-columns: minmax(90px, 150px) 1fr 44px; gap: 10px; align-items: center; margin: 6px 0; font-size: 13.5px; }
+.hbar .hl { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbar .track { background: #eef1f6; border-radius: 6px; height: 14px; overflow: hidden; }
+.hbar .track > span { display: block; height: 100%; background: var(--accent); border-radius: 6px; min-width: 2px; }
+.hbar .track.k > span { background: #1a7f37; } .hbar .track.c > span { background: #8250df; }
+.hbar .hn { text-align: right; font-weight: 600; }

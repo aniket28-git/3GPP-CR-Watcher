@@ -285,6 +285,20 @@ A passage is each paragraph that mentions one of the CR's TDoc numbers, plus up 
 
 Set `discussions: false` in `config.yaml` to switch the step off.
 
+## Impact page (Phase 12.6)
+
+**Impact** in the menu shows what the tool has done, counted from its own database:
+
+| Area | What it shows |
+|---|---|
+| **Coverage** | specs watched, CRs tracked, weekly runs, changes detected |
+| **Reading** | cover sheets read, CRs with text changes extracted, meeting discussions found, AI summaries |
+| **Routing** | CRs routed, by rule, AI or fallback, pre-filtered, and **routed right first time** (CRs no lead had to reassign) |
+| **Decisions** | decided, open, waiting more than 7 days, **median days from "seen" to "decided"**, decisions per week (last 8 weeks), current decision per CR |
+| **Runs** | changes found per weekly run |
+
+Only one number is an estimate: **reading time done by the tool** = cover sheets read × the minutes per CR you type in (default 10, between 1 and 240). The page says so next to it. All counts are per CR, not per revision.
+
 ## Deciding from the queue (Phase 12.5)
 
 In **My queue**, every CR in the "To decide" tab has four buttons: **Implemented**, **Needs impl.**, **N/A** and **Monitor**. One click records the decision with the name from the "Your name" box (remembered in the browser), and the row turns green. No page reload is needed.
