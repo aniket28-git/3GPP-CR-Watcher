@@ -77,6 +77,17 @@ CREATE TABLE IF NOT EXISTS cr_cover (
     PRIMARY KEY (spec, cr_no, rev)
 );
 
+-- Phase 12.4: the exact text changes of a CR, from the tracked changes in its Word file
+-- (cr_watcher/changes.py). status: 'ok' | 'no tracked changes' | 'error'.
+-- json: {"paragraphs": [{"clause": "5.3.5.3 ...", "segments": [["same"|"ins"|"del", text], ...],
+--                        "in_table": false}, ...], "more": N}
+CREATE TABLE IF NOT EXISTS cr_changes (
+    spec TEXT NOT NULL, cr_no TEXT NOT NULL, rev TEXT NOT NULL,
+    wg_doc TEXT, json TEXT, inserted_words INTEGER, deleted_words INTEGER,
+    status TEXT NOT NULL, error TEXT, created_at TEXT NOT NULL,
+    PRIMARY KEY (spec, cr_no, rev)
+);
+
 -- Phase 8: AI summary + impact per UE layer (cr_watcher/summarize.py). One row per CR
 -- revision; input_hash changes when the prompt, profile or cover sheet changes.
 -- status 'ok' or 'AI unavailable' (error says why; retried on the next run).
@@ -310,6 +321,20 @@ class Store:
         if c and c.cover_date:
             self.db.execute("UPDATE cr SET cover_date=? WHERE spec=? AND cr_no=? AND rev=?", (c.cover_date, *key))
         self.db.commit()
+
+    # ---- tracked changes (Phase 12.4) -------------------------------------------
+    def save_changes(self, key: tuple[str, str, str], wg_doc: str, changes=None, error: str | None = None) -> None:
+        """Store the text changes of one CR revision (changes is a changes.Changes, or None with an error)."""
+        self.db.execute(
+            """INSERT OR REPLACE INTO cr_changes (spec, cr_no, rev, wg_doc, json, inserted_words, deleted_words,
+                   status, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (*key, wg_doc, changes.to_json() if changes else None,
+             changes.inserted_words if changes else 0, changes.deleted_words if changes else 0,
+             changes.status if changes else "error", error, now_iso()))
+        self.db.commit()
+
+    def changes_keys(self) -> set:
+        return {tuple(r) for r in self.db.execute("SELECT spec, cr_no, rev FROM cr_changes")}
 
     # ---- AI summaries and overrides (Phase 8) ---------------------------------
     def ai_by_key(self, keys: list[tuple[str, str, str]] | None = None) -> dict:

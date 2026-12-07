@@ -430,14 +430,30 @@ def parse_cover(docx_bytes: bytes) -> CoverSheet:
     return cover
 
 
-def read_cover(zip_bytes: bytes, tdoc: str = "", soffice: Optional[str] = None) -> CoverSheet:
-    """zip bytes -> CoverSheet (raises CoverError)."""
+def read_word(zip_bytes: bytes, tdoc: str = "", soffice: Optional[str] = None) -> tuple[str, bytes]:
+    """zip bytes -> (Word file name, .docx bytes); a legacy .doc is converted first (raises CoverError)."""
     name, data = pick_word_file(zip_bytes, tdoc)
     if name.lower().endswith(".doc"):
         data = doc_to_docx(data, soffice)
+    return name, data
+
+
+def read_cover(zip_bytes: bytes, tdoc: str = "", soffice: Optional[str] = None) -> CoverSheet:
+    """zip bytes -> CoverSheet (raises CoverError)."""
+    name, data = read_word(zip_bytes, tdoc, soffice)
     cover = parse_cover(data)
     cover.source_file = name
     return cover
+
+
+def save_text_changes(store, key, wg_doc: str, docx_bytes: bytes) -> None:
+    """Phase 12.4: store the tracked changes of the same Word file. Never raises."""
+    from cr_watcher.changes import extract_changes   # local import: changes.py imports this module
+    try:
+        store.save_changes(key, wg_doc, extract_changes(docx_bytes))
+    except Exception as exc:  # noqa: BLE001 - a bad change markup must not lose the cover sheet
+        store.save_changes(key, wg_doc, error=f"{type(exc).__name__}: {exc}")
+        log.warning("%s CR %s rev %s: tracked changes not read: %s", *key, exc)
 
 
 # ---- run-level step -------------------------------------------------------------------------
@@ -466,6 +482,7 @@ def enrich(store, cfg: Config, keys: list[tuple[str, str, str]], downloader: TDo
     soffice = find_soffice(cfg)
     rows = store.crs_by_key(keys)
     done = store.covers_by_key(keys)
+    have_changes = store.changes_keys()
     total = len(keys)
     for i, key in enumerate(keys):
         cr = rows.get(key)
@@ -473,7 +490,10 @@ def enrich(store, cfg: Config, keys: list[tuple[str, str, str]], downloader: TDo
             continue
         old = done.get(key)
         # Skip what we already have for this very TDoc (errors are retried every run).
-        if not force and old and old["status"] in DONE_STATUSES and old["wg_doc"] == cr["wg_doc"]:
+        # Phase 12.4: a readable cover sheet whose text changes were never read is not skipped.
+        missing_changes = old and old["status"] in ("ok", "partial") and key not in have_changes
+        if (not force and old and old["status"] in DONE_STATUSES and old["wg_doc"] == cr["wg_doc"]
+                and not missing_changes):
             stats.skipped += 1
             continue
         if progress:
@@ -484,8 +504,11 @@ def enrich(store, cfg: Config, keys: list[tuple[str, str, str]], downloader: TDo
             if not cr["wg_doc"]:
                 raise CoverError(NO_WG_TDOC, NOT_AVAILABLE)
             zbytes = downloader.get_zip(cr["wg_doc"])
-            cover = read_cover(zbytes, cr["wg_doc"], soffice)
+            name, data = read_word(zbytes, cr["wg_doc"], soffice)
+            cover = parse_cover(data)
+            cover.source_file = name
             store.save_cover(key, cr["wg_doc"], cover.status, cover=cover)
+            save_text_changes(store, key, cr["wg_doc"], data)
             if cover.status == OK:
                 stats.ok += 1
             else:

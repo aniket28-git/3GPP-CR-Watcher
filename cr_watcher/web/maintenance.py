@@ -41,10 +41,10 @@ class Task:
 
 TASKS: dict[str, Task] = {t.key: t for t in [
     Task("covers", "Read cover sheets",
-         "Download and read the cover sheet of stored CRs that have none yet, newest first.",
+         "Download and read the cover sheet and text changes of stored CRs that have none yet, newest first.",
          network=True, uses_ai=False, limit=50, max_limit=500, retry_option=True),
     Task("reparse", "Re-read cached cover sheets",
-         "Parse every downloaded cover sheet again from the cache (after a parser fix). No downloads.",
+         "Parse every downloaded CR again from the cache: cover sheet and the exact text changes. No downloads.",
          network=False, uses_ai=False),
     Task("summarize", "AI summaries",
          "Ask the AI for a summary and impact per UE layer for CRs with a cover sheet but no summary yet.",

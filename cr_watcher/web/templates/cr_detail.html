@@ -19,7 +19,7 @@
   <div><span>TSG</span><strong>{% if latest.tsg_status %}<span class="st {{ status_class(latest.tsg_status) }}">{{ latest.tsg_status }}</span>{% else %}–{% endif %} <small>{{ latest.tsg_meeting }}</small></strong></div>
 </div>
 <nav class="sections">
-  <a href="#cover">Cover sheet</a><a href="#ai">AI summary</a><a href="#discussion">Discussion</a>
+  <a href="#cover">Cover sheet</a><a href="#changes">Changes</a><a href="#ai">AI summary</a><a href="#discussion">Discussion</a>
   <a href="#decision">Decision</a><a href="#routing">Owner</a><a href="#revisions">Revisions</a>
   <a href="#related">Related</a><a href="#history">History</a>
 </nav>
@@ -154,6 +154,34 @@
   {% for r in with_cover[:-1]|reverse %}
   <details style="margin-top:10px"><summary>Cover sheet of rev {{ r.rev }} ({{ r.wg_doc }})</summary>{{ cover_block(covers[r.rev], r) }}</details>
   {% endfor %}
+</div>
+
+{# ---- Phase 12.4: the exact text changes (tracked changes in the CR's Word file) ---- #}
+{% set ch_rev = (revs|selectattr("rev", "in", changes.keys())|list)[-1].rev if changes else None %}
+{% set ch = changes.get(ch_rev) if ch_rev else None %}
+<div class="card" id="changes">
+  <h2>What changes in the spec {% if ch_rev %}<span class="muted">· rev {{ ch_rev }}{% if ch and ch.status == "ok" %} · {{ ch.n + ch.more }} changed paragraphs · +{{ ch.ins }} / −{{ ch.del }} words{% endif %}</span>{% endif %}</h2>
+  {% if ch and ch.status == "ok" %}
+    <p class="muted" style="margin:0 0 10px">Word for word from the author's tracked changes in {{ ch.wg_doc }}:
+      <ins class="d-ins">inserted</ins> · <del class="d-del">deleted</del>. Not AI.
+      {% if ch_rev != latest.rev %}Rev {{ latest.rev }} has no readable Word file yet; showing rev {{ ch_rev }}.{% endif %}</p>
+    {% for g in ch.groups %}
+    {% if loop.index == 9 %}<details class="more-changes"><summary>{{ ch.groups|length - 8 }} more clauses</summary>{% endif %}
+    <div class="clause">
+      <div class="clause-h">{{ g.clause or "Before the first clause heading" }}</div>
+      {% for p in g.paragraphs %}<p class="diff{{ ' in-table' if p.in_table }}">{% for kind, text in p.segments %}{% if kind == "ins" %}<ins class="d-ins">{{ text }}</ins>{% elif kind == "del" %}<del class="d-del">{{ text }}</del>{% else %}{{ text }}{% endif %}{% endfor %}</p>{% endfor %}
+    </div>
+    {% if loop.last and loop.index >= 9 %}</details>{% endif %}
+    {% endfor %}
+    {% if ch.more %}<p class="muted">… and {{ ch.more }} more changed paragraphs (a large CR); open the TDoc for the rest.</p>{% endif %}
+  {% elif ch and ch.status == "no tracked changes" %}
+    <p class="empty">The Word file of {{ ch.wg_doc }} has no tracked changes: the author did not use Word's “track changes”, so the edits cannot be shown here. Open the TDoc to see them.</p>
+  {% elif ch %}
+    <p class="empty">Could not read the changes: {{ ch.error }}</p>
+  {% else %}
+    <p class="empty">Not read yet. They are read together with the cover sheet; for CRs read before this feature use
+      <a href="{{ url_for('settings') }}#maintenance">Settings → Maintenance → Re-read cached cover sheets</a>.</p>
+  {% endif %}
 </div>
 
 {# ---- Phase 8: AI summary + impact, with lead overrides ---- #}

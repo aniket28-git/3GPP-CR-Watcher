@@ -212,6 +212,9 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
                                                   (f'%["{spec}", "{cr_no}", %',))]
             overrides = con.execute("SELECT * FROM cr_override WHERE spec=? AND cr_no=? ORDER BY id",
                                     (spec, cr_no)).fetchall()
+            from cr_watcher.changes import changes_view          # Phase 12.4: {rev: tracked text changes}
+            changes = {r["rev"]: changes_view(r) for r in con.execute(
+                "SELECT * FROM cr_changes WHERE spec=? AND cr_no=?", (spec, cr_no))}
             from cr_watcher.discussions import discussion_view    # Phase 12: newest revision's discussion
             disc_rows = {r["rev"]: r for r in con.execute("SELECT * FROM cr_discussion WHERE spec=? AND cr_no=?",
                                                           (spec, cr_no))}
@@ -225,7 +228,7 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         if not revs:
             abort(404)
         return render_template("cr_detail.html", spec=spec, cr_no=cr_no, revs=revs, events=events,
-                               related=related, tags=tags, covers=covers,
+                               related=related, tags=tags, covers=covers, changes=changes,
                                readable_revs=[rev for rev, c in covers.items() if c["readable"]],
                                ai=ai, layers=UE_LAYERS, choices=OVERRIDE_CHOICES, rubric=state["cfg"].impact_rubric,
                                who=session.get("who", ""), routes=routes, owners=owners,

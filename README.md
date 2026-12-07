@@ -285,6 +285,15 @@ A passage is each paragraph that mentions one of the CR's TDoc numbers, plus up 
 
 Set `discussions: false` in `config.yaml` to switch the step off.
 
+## What changes in the spec (Phase 12.4)
+
+The CR page shows the **exact text the CR changes**, grouped by clause, like a code diff: <ins>inserted</ins> and ~~deleted~~ words with a little unchanged text around them. It comes word for word from the author's Word "track changes" in the CR's TDoc, not from the AI.
+
+* The changes are read together with the cover sheet, from the same downloaded file, and stored in the `cr_changes` table.
+* For CRs whose cover sheet was read before this phase, click **Settings → Maintenance → Re-read cached cover sheets**. It works from the downloaded files, with no network.
+* A CR written without track changes says so; very large CRs show the first 150 changed paragraphs.
+* Heading styles are recognised by name, so documents from a Word set to another language (style ids such as `4` or `berschrift3`) still group by clause.
+
 ## Maintenance buttons (Phase 12.1)
 
 **Settings → Maintenance** runs the same one-off steps as the command-line commands, so day to day you only need `start_ui.bat`. The weekly run already does all of this for new CRs. These buttons are for CRs stored before a phase existed, or for after you edit a file.
@@ -292,7 +301,7 @@ Set `discussions: false` in `config.yaml` to switch the step off.
 | Button | Same as | Options |
 |---|---|---|
 | Read cover sheets | `covers` | Newest N (default 50), also retry "not available" |
-| Re-read cached cover sheets | `covers --reparse` | (no downloads) |
+| Re-read cached cover sheets | `covers --reparse` | (no downloads; also fills in the text changes) |
 | AI summaries | `summarize` | Newest N (default 20) |
 | Re-route | `route` | Newest N (default 200), no AI |
 | Read meeting notes | `discussions` | Newest N (default 30), no AI |
