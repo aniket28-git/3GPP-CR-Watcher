@@ -209,6 +209,74 @@ def reminder_mail(module: str, items: list[QueueItem], owners: Owners, links: Li
     return Mail("reminder", module, email, [], subject, page(subject, email, body), text, [i.key for i in items])
 
 
+def revisit_mail(module: str, items: list[QueueItem], owners: Owners, links: Links, days: int) -> Mail:
+    """Phase 12.7: "Monitor" CRs whose revisit date has come, back to the lead who owns them."""
+    email = (owners.modules.get(module) or {}).get("email", "")
+    n = len(items)
+    subject = f"[CR Watcher] Revisit: {n} monitored CR{'s' if n != 1 else ''} due for a decision"
+    notes = "".join(
+        f'<p style="margin:0 0 4px;font-size:13px;color:#9a3412">{E(i.label)}: “Monitor” by '
+        f'{E(i.state["decision"]["decided_by"])}, revisit date {E(i.state["decision"]["detail"])}'
+        + (f' – “{E(i.state["decision"]["comment"])}”' if i.state["decision"]["comment"] else "") + "</p>"
+        for i in items)
+    body = (f'<h1 style="margin:0 0 8px;font-size:19px;color:#0f172a">Time to look again</h1>'
+            f'<p style="margin:0 0 12px;font-size:14px;color:#475569">You chose “Monitor” for these CRs with a revisit '
+            f'date that has now come. Check what changed and decide again; choose Monitor with a new date to keep '
+            f'watching.</p>' + notes + "".join(_high_block(i, links) for i in items) + FOOTER.format(days=days))
+    text = subject + "\n\n" + "\n".join(
+        f" * {i.label} (revisit {i.state['decision']['detail']}): {i.cr['title']}\n{links.decide_text(i)}" for i in items)
+    # keys carry the revisit date as a 4th element, so a later Monitor with a new date is mailed again
+    keys = [(*i.key, i.state["decision"]["detail"]) for i in items]
+    return Mail("revisit", module, email, [], subject, page(subject, email, body), text, keys)
+
+
+def _revisits_mailed(store) -> set:
+    """{(spec, cr_no, rev, revisit date)} already mailed (kind 'revisit' in the mail log)."""
+    import json
+    done = set()
+    for r in store.db.execute("SELECT keys FROM cr_mail WHERE kind='revisit'"):
+        done.update(tuple(k) for k in json.loads(r["keys"] or "[]") if len(k) == 4)
+    return done
+
+
+def revisits_due(store, items: list[QueueItem]) -> dict[str, list[QueueItem]]:
+    """{module: [items]} whose Monitor revisit date has come and that were not mailed for that date yet."""
+    done = _revisits_mailed(store)
+    due: dict[str, list[QueueItem]] = {}
+    for it in items:
+        if it.state["status"] == "revisit" and (*it.key, it.state["decision"]["detail"]) not in done:
+            due.setdefault(it.owner, []).append(it)
+    return due
+
+
+def send_revisits(store, cfg, smtp_factory=None) -> NotifyStats:
+    """Only the revisit emails (for the daily task / Maintenance button): no fetch, no weekly mails."""
+    stats = NotifyStats()
+    try:
+        owners = load_owners(cfg.owners_file)
+    except RoutingError as exc:
+        stats.error = f"routing not set up ({exc})"
+        return stats
+    links = Links(cfg, owners)
+    d = Deliverer(cfg, None, smtp_factory)
+    days = int(cfg.mail_opt("reminder_days"))
+    try:
+        for module, mine in revisits_due(store, collect(store, owners)).items():
+            m = revisit_mail(module, mine, owners, links, days)
+            if not m.to:
+                log.warning("no email address for %s - skipped", module)
+                continue
+            path = d.deliver(m)
+            store.log_mail(None, m.kind, m.module, m.to, "", m.subject, m.keys, path, d.mode)
+            stats.revisits += 1
+    except Exception as exc:  # noqa: BLE001 - mail problems must not fail the caller
+        stats.error = f"{type(exc).__name__}: {exc}"
+        log.exception("revisit emails failed")
+    if d.mode != "smtp" and stats.revisits:
+        stats.folder = str(d.folder)
+    return stats
+
+
 def owner_mail(to: str, overview: list[dict], sent: list[Mail], run_date: str, base: str,
                overview_html: str = "") -> Mail:
     subject = f"[CR Watcher] Open items per team · {run_date}"
@@ -294,6 +362,7 @@ class NotifyStats:
     weekly: int = 0
     high: int = 0
     reminders: int = 0
+    revisits: int = 0               # Phase 12.7: Monitor revisit date reached
     owner: int = 0
     folder: str = ""
     error: str = ""
@@ -303,7 +372,7 @@ class NotifyStats:
         if self.error:
             return f"Emails: skipped - {self.error}"
         where = f" (preview files in {self.folder})" if self.folder else ""
-        return (f"Emails: {self.weekly} weekly, {self.high} High, {self.reminders} reminder, "
+        return (f"Emails: {self.weekly} weekly, {self.high} High, {self.reminders} reminder, {self.revisits} revisit, "
                 f"{self.owner} owner{where}")
 
 
@@ -378,6 +447,10 @@ def notify_run(store, cfg, run_id: Optional[int], new_keys: list, smtp_factory=N
         for module, mine in due.items():
             send(reminder_mail(module, mine, owners, links, days))
             stats.reminders += 1
+        # 3b. Phase 12.7: Monitor decisions whose revisit date has come (once per date)
+        for module, mine in revisits_due(store, items).items():
+            send(revisit_mail(module, mine, owners, links, days))
+            stats.revisits += 1
         # 4. the tool owner's overview
         owner_to = cfg.mail_opt("owner_email")
         if owner_to:

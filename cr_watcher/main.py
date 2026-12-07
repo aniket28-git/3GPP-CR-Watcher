@@ -209,6 +209,15 @@ def cmd_discussions(cfg: Config, fetcher: Fetcher, limit: int, force: bool, no_a
     return 0
 
 
+def cmd_revisits(cfg: Config) -> int:
+    """Phase 12.7: email leads whose "Monitor" revisit date has come (no fetch). Run daily."""
+    from cr_watcher.notify import send_revisits
+    with Store(cfg.db_path) as st:
+        stats = send_revisits(st, cfg)
+    print(stats.summary_line)
+    return 1 if stats.error else 0
+
+
 def cmd_ui(cfg: Config, args: argparse.Namespace) -> int:
     # Imported here so the CLI still works if Flask is not installed.
     from cr_watcher.web.app import serve
@@ -252,6 +261,7 @@ def build_parser() -> argparse.ArgumentParser:
     ro = sub.add_parser("route", help="route stored CRs (with a cover sheet) to module leads, pre-filter")
     ro.add_argument("--limit", type=int, default=200, help="newest N CRs with a cover sheet (default 200)")
     ro.add_argument("--no-ai", action="store_true", help="never ask the LLM for an owner suggestion")
+    sub.add_parser("revisits", help="email leads whose Monitor revisit date has come (no fetch; run daily)")
     em = sub.add_parser("emails", help="build the lead emails of a run again (preview files unless mail.mode is smtp)")
     em.add_argument("--run-id", type=int, help="default: latest run")
     na = sub.add_parser("narrative", help="(re)build the AI overview narrative of a run")
@@ -270,7 +280,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-COMMANDS = {"fetch", "backfill", "run", "report", "ui", "retag", "covers", "summarize", "route", "emails", "narrative", "discussions"}
+COMMANDS = {"fetch", "backfill", "run", "report", "ui", "retag", "covers", "summarize", "route", "emails", "narrative", "discussions", "revisits"}
 
 
 def normalise_specs_arg(argv: list[str]) -> list[str]:
@@ -321,6 +331,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_narrative(cfg, args.run_id, args.force)
     if args.command == "emails":
         return cmd_emails(cfg, args.run_id)
+    if args.command == "revisits":
+        return cmd_revisits(cfg)
     if args.command == "route":
         return cmd_route(cfg, args.limit, args.no_ai)
     if args.command == "summarize":

@@ -128,13 +128,30 @@ def rev_order(rev: str) -> int:
     return -1 if rev in ("-", "") else int(rev) if str(rev).isdigit() else 99
 
 
-def state(rev: str, decisions: list) -> dict:
+def revisit_date(decision_row) -> Optional[date]:
+    """The revisit date of a "Monitor" decision, or None (no date, or another decision)."""
+    if decision_row is None or decision_row["decision"] != "Monitor":
+        return None
+    try:
+        return date.fromisoformat((decision_row["detail"] or "").strip())
+    except ValueError:
+        return None
+
+
+def state(rev: str, decisions: list, today: Optional[date] = None) -> dict:
     """Decision state of one CR revision, given ALL decisions of the CR (rows, oldest first).
 
-    returns {"status": "decided" | "reopened" | "open", "decision": row or None, "previous": row or None}
+    returns {"status": "decided" | "revisit" | "reopened" | "open", "decision": row or None,
+             "previous": row or None}
+    Phase 12.7: "revisit" = the newest decision is Monitor and its revisit date has come
+    (today or earlier). The CR is back in the lead's queue to decide again; the Monitor
+    decision is still returned so pages can say "monitored since ...".
     """
     mine = [d for d in decisions if d["rev"] == rev]
     if mine:
+        due = revisit_date(mine[-1])
+        if due is not None and due <= (today or date.today()):
+            return {"status": "revisit", "decision": mine[-1], "previous": None}
         return {"status": "decided", "decision": mine[-1], "previous": None}
     older = [d for d in decisions if rev_order(d["rev"]) < rev_order(rev)]
     if older:

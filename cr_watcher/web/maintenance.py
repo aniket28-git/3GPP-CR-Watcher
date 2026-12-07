@@ -61,6 +61,9 @@ TASKS: dict[str, Task] = {t.key: t for t in [
     Task("emails", "Rebuild emails",
          "Build the latest weekly run's lead emails again (preview files in the outbox unless SMTP is on).",
          network=False, uses_ai=False),
+    Task("revisits", "Send revisit reminders",
+         "Email leads whose Monitor revisit date has come (each date once). The daily task does this every morning.",
+         network=False, uses_ai=False),
     Task("retag", "Re-tag all CRs",
          "Recompute generation, layer and feature tags for every stored CR (after editing tag_rules). No downloads.",
          network=False, uses_ai=False),
@@ -110,6 +113,12 @@ def run_task(key: str, cfg: Config, fetcher: Fetcher, params: dict, progress: Pr
         return {"summary": s.summary_line, "problems": s.failed, "off": s.off_reason}
     if key == "emails":
         s = service.emails_for_run(cfg)
+        return {"summary": s.summary_line, "problems": [s.error] if s.error else [], "off": ""}
+    if key == "revisits":
+        from cr_watcher.notify import send_revisits
+        from cr_watcher.store import Store
+        with Store(cfg.db_path) as st:
+            s = send_revisits(st, cfg)
         return {"summary": s.summary_line, "problems": [s.error] if s.error else [], "off": ""}
     if key == "retag":
         counts = service.retag(cfg)

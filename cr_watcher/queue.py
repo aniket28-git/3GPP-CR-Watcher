@@ -42,7 +42,7 @@ class QueueItem:
     cover: Optional[dict]
     tags: dict
     level: str
-    state: dict                       # decisions.state(): status decided | reopened | open
+    state: dict                       # decisions.state(): status decided | revisit | reopened | open
     decisions: list = field(default_factory=list)
 
     @property
@@ -113,6 +113,7 @@ def team_overview(items: list[QueueItem], owners: Optional[Owners]) -> list[dict
             "to_decide": sum(i.to_decide for i in mine),
             "high": sum(i.to_decide and i.level == "High" for i in mine),
             "reopened": sum(i.state["status"] == "reopened" for i in mine),
+            "revisit": sum(i.state["status"] == "revisit" for i in mine),
             "prefiltered": sum(i.prefiltered for i in mine),
             "decided_week": sum(1 for i in mine if i.state["decision"] is not None
                                 and dec.is_recent(i.state["decision"]["decided_at"])),
