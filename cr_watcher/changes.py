@@ -228,3 +228,53 @@ def changes_view(row) -> dict | None:
     return {"status": row["status"], "error": row["error"], "groups": groups, "more": data.get("more", 0),
             "n": len(data["paragraphs"]), "ins": row["inserted_words"], "del": row["deleted_words"],
             "wg_doc": row["wg_doc"], "created_at": row["created_at"]}
+
+
+# ---- Phase 12.8: search inside the changed text -------------------------------------------------
+
+PARTS = {"changed": "inserted or deleted text", "ins": "inserted text", "del": "deleted text",
+         "any": "anywhere in a changed paragraph"}
+
+
+def _pieces(text: str, needle: str) -> list[list]:
+    """'... T304 ...' -> [["... ", False], ["T304", True], [" ...", False]] (case-insensitive)."""
+    out, low, n, i = [], text.lower(), needle.lower(), 0
+    while True:
+        j = low.find(n, i)
+        if j < 0:
+            if i < len(text):
+                out.append([text[i:], False])
+            return out
+        if j > i:
+            out.append([text[i:j], False])
+        out.append([text[j:j + len(n)], True])
+        i = j + len(n)
+
+
+def search_changes(con, needle: str, part: str = "changed") -> dict:
+    """{(spec, cr_no, rev): {"hits": n, "clause": ..., "segments": [[kind, pieces], ...]}} for every
+    stored CR revision whose tracked changes contain `needle` (case-insensitive).
+
+    part: "changed" (inserted or deleted text, the default), "ins", "del", or "any" (also the
+    unchanged words around a change). The first matching paragraph is returned for the snippet.
+    Done in Python rather than SQL because the text sits inside JSON (a few thousand rows at most).
+    """
+    needle = (needle or "").strip()
+    if not needle:
+        return {}
+    kinds = {"changed": ("ins", "del"), "ins": ("ins",), "del": ("del",)}.get(part, ("ins", "del", "same"))
+    n = needle.lower()
+    found: dict = {}
+    for r in con.execute("SELECT spec, cr_no, rev, json FROM cr_changes WHERE status='ok'"):
+        hits, first = 0, None
+        for p in json.loads(r["json"] or "{}").get("paragraphs", []):
+            k = sum(t.lower().count(n) for kind, t in p["segments"] if kind in kinds)
+            if k:
+                hits += k
+                if first is None:
+                    first = {"clause": p["clause"],
+                             "segments": [[kind, _pieces(t, needle) if kind in kinds else [[t, False]]]
+                                          for kind, t in p["segments"]]}
+        if hits:
+            found[(r["spec"], r["cr_no"], r["rev"])] = {"hits": hits, **first}
+    return found
