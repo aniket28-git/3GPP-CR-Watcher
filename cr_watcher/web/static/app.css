@@ -1,11 +1,11 @@
 /* CR watcher UI - plain CSS, no framework, works offline on a corporate laptop */
 :root {
-  --ink: #1f2328; --muted: #59636e; --line: #d0d7de; --soft: #f6f8fa; --bg: #ffffff;
-  --accent: #0969da; --accent-soft: #ddf4ff; --ok: #1a7f37; --ok-soft: #dafbe1;
+  --ink: #1b2430; --muted: #5b6676; --line: #e1e6ee; --soft: #f4f6fa; --bg: #ffffff;
+  --accent: #1f6feb; --accent-soft: #e3eefe; --nav: #13233a; --shadow: 0 1px 2px rgba(16, 24, 40, .05); --ok: #1a7f37; --ok-soft: #dafbe1;
   --warn: #9a6700; --warn-soft: #fff8c5; --bad: #cf222e; --bad-soft: #ffebe9;
 }
 * { box-sizing: border-box; }
-body { margin: 0; font: 14px/1.5 "Segoe UI", system-ui, Arial, sans-serif; color: var(--ink); background: var(--soft); }
+body { margin: 0; font: 14.5px/1.55 "Segoe UI", system-ui, Arial, sans-serif; color: var(--ink); background: var(--soft); }
 a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
 code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.92em; background: var(--soft); padding: 1px 4px; border-radius: 4px; }
 
@@ -142,3 +142,81 @@ a.src { font-size: 12px; font-weight: 600; margin-left: 2px; }
 .passage { border-top: 1px solid var(--line); padding: 8px 0; }
 .passage pre { white-space: pre-wrap; font: 12.5px/1.45 Consolas, monospace; margin: 4px 0 0; background: #f6f8fa; padding: 8px; border-radius: 6px; }
 .passage:target pre { background: #fff8c5; }
+
+
+/* ===================== Phase 12.3: friendlier look =====================
+   Only appearance changes here; every page keeps its forms and links.        */
+
+/* top bar: navy, and on a narrow window the menu scrolls sideways instead of overflowing */
+.topbar { background: var(--nav); height: auto; min-height: 56px; gap: 20px; position: sticky; top: 0; z-index: 10;
+          box-shadow: 0 1px 0 rgba(255,255,255,.04), 0 2px 8px rgba(0,0,0,.12); }
+.brand span { color: #8fd3ff; }
+.topbar nav { overflow-x: auto; scrollbar-width: none; padding: 8px 0; }
+.topbar nav::-webkit-scrollbar { display: none; }
+.topbar nav a { white-space: nowrap; color: #c6d3e3; }
+.topbar nav a:hover, .topbar nav a.active { background: rgba(255,255,255,.1); }
+
+main { padding: 28px 24px 32px; }
+h1 { font-size: 24px; letter-spacing: -.01em; }
+h2 { font-size: 16.5px; }
+
+/* cards and stat tiles: softer borders, a hint of depth */
+.card, .stat { border-color: var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.card { padding: 20px 22px; overflow-x: auto; }
+.stat .value, .stat .v { color: #0f1b2d; }
+.stat .label, .stat .k { letter-spacing: .04em; }
+
+/* tables */
+th { background: #f7f9fc; color: #4a5565; }
+th, td { border-bottom-color: #edf0f5; padding: 8px 10px; }
+tr:hover td { background: #f9fbfe; }
+.scroll { overflow-x: auto; }
+
+/* every button and field looks the same, also the plain <button>s inside small forms */
+button:not(.btn):not(.fchip), input[type=submit] {
+  font: inherit; font-weight: 600; font-size: 13.5px; border: 1px solid #cfd6e0; background: #fff; color: var(--ink);
+  padding: 6px 14px; border-radius: 8px; cursor: pointer; }
+button:not(.btn):not(.fchip):hover { background: var(--soft); }
+.btn { border-radius: 8px; border-color: #cfd6e0; }
+.btn.primary { box-shadow: 0 1px 2px rgba(31,111,235,.25); }
+select, input[type=text], input[type=number], input:not([type]), input[type=date], textarea {
+  border-color: #cfd6e0; border-radius: 8px; padding: 7px 10px; min-height: 36px; font-size: 14px; }
+input:focus, select:focus, textarea:focus, button:focus-visible, .btn:focus-visible, a:focus-visible {
+  outline: 2px solid #8bb8ff; outline-offset: 1px; border-color: var(--accent); }
+
+/* CR page: key facts strip and a menu of the sections */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0 0 14px; }
+.facts > div { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; box-shadow: var(--shadow); }
+.facts > div > span { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.facts strong { font-size: 15px; } .facts small { color: var(--muted); font-weight: 400; }
+.dec-decided { color: var(--ok); } .dec-open { color: #b45309; } .dec-reopened { color: var(--bad); }
+nav.sections { position: sticky; top: 56px; z-index: 5; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+               background: rgba(244,246,250,.94); backdrop-filter: blur(4px); padding: 8px 0 10px; margin-bottom: 8px; }
+nav.sections a { white-space: nowrap; font-size: 13px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line);
+                 background: var(--bg); color: var(--ink); }
+nav.sections a:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+.card[id] { scroll-margin-top: 110px; }
+
+/* decision choices as large buttons instead of tiny radio dots */
+form.decide .choices { gap: 10px; }
+form.decide .choices label { border: 1px solid #cfd6e0; border-radius: 10px; padding: 9px 14px; cursor: pointer;
+                             background: #fff; align-items: center; }
+form.decide .choices label:hover { border-color: var(--accent); }
+form.decide .choices label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+
+/* dashboard: open items first */
+#teams h2 { margin-bottom: 8px; }
+
+/* narrow windows (laptop split screen, phone): stack columns */
+.grid > *, .two > * { min-width: 0; }   /* let wide tables scroll inside their card instead of widening the page */
+@media (max-width: 900px) {
+  .two { grid-template-columns: 1fr; }
+  #runpanel { order: -1; }                 /* the Run button stays near the top */
+  main { padding: 18px 14px 24px; }
+  .topbar { padding: 0 14px; gap: 12px; }
+}
+@media (max-width: 560px) {
+  .card { padding: 16px; }
+  h1 { font-size: 21px; }
+  .badge-demo { display: none; }
+}

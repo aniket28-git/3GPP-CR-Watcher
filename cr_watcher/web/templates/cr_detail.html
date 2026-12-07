@@ -10,8 +10,21 @@
 
 <p style="margin:-12px 0 18px">{% if level %}<span class="imp {{ level }}" style="margin-right:6px">{{ level }} impact</span>{% endif %}{% for g in tags.generation %}<a class="tag g" href="{{ url_for('crs', gen=g) }}">{{ g }}</a>{% endfor %}{% for l in tags.layer %}<a class="tag l" href="{{ url_for('crs', layer=l) }}">{{ l }}</a>{% endfor %}{% for f in tags.feature %}<a class="tag f" href="{{ url_for('crs', feature=f) }}">{{ f }}</a>{% endfor %}</p>
 
-{# ---- Phase 9: routing ---- #}
 {% set ro = routes.get(latest.rev) %}
+{# ---- Phase 12.3: key facts at a glance, and a menu of the sections below ---- #}
+<div class="facts">
+  <div><span>Owner</span><strong>{% if ro %}{{ ro.owner_lead or ro.owner }}{% else %}not routed{% endif %}</strong></div>
+  <div><span>Decision</span><strong class="dec-{{ dstate.status }}">{% if dstate.status == "decided" %}{{ dstate.decision.decision }}{% elif dstate.status == "reopened" %}Reopened – decide again{% else %}To decide{% endif %}</strong></div>
+  <div><span>WG</span><strong>{% if latest.wg_status %}<span class="st {{ status_class(latest.wg_status) }}">{{ latest.wg_status }}</span>{% else %}–{% endif %} <small>{{ latest.wg_meeting }}</small></strong></div>
+  <div><span>TSG</span><strong>{% if latest.tsg_status %}<span class="st {{ status_class(latest.tsg_status) }}">{{ latest.tsg_status }}</span>{% else %}–{% endif %} <small>{{ latest.tsg_meeting }}</small></strong></div>
+</div>
+<nav class="sections">
+  <a href="#cover">Cover sheet</a><a href="#ai">AI summary</a><a href="#discussion">Discussion</a>
+  <a href="#decision">Decision</a><a href="#routing">Owner</a><a href="#revisions">Revisions</a>
+  <a href="#related">Related</a><a href="#history">History</a>
+</nav>
+
+{# ---- Phase 9: routing ---- #}
 <div class="card" id="routing">
   <h2>Owner and routing</h2>
   {% if ro %}
@@ -82,7 +95,7 @@
   </script>
 </div>
 
-<div class="card">
+<div class="card" id="revisions">
   <h2>Revisions</h2>
   <table>
     <tr><th>Rev</th><th>WG TDoc</th><th>WG status</th><th>WG meeting</th><th>Source</th><th>TSG TDoc</th><th>TSG status</th><th>TSG meeting</th><th>New version</th><th>First seen</th></tr>
@@ -126,7 +139,7 @@
 {# Newest revision that has a cover sheet: a TSG-only revision has no WG TDoc to read. #}
 {% set with_cover = revs|selectattr("rev", "in", readable_revs)|list %}
 {% set shown = with_cover[-1] if with_cover else None %}
-<div class="card">
+<div class="card" id="cover">
   <h2>Cover sheet {% if shown %}<span class="muted">· rev {{ shown.rev }}</span>{% endif %}</h2>
   {% if shown and shown.rev != latest.rev %}
   {% set lc = covers.get(latest.rev) %}
@@ -245,7 +258,7 @@
   {% endif %}
 </div>
 
-<div class="card">
+<div class="card" id="related">
   <h2>Related CRs <span class="muted">· same work item ({{ latest.wi.split(",")[0] }}) and meeting ({{ latest.tsg_meeting or latest.wg_meeting }})</span></h2>
   {% if related %}
   <table>
@@ -262,7 +275,7 @@
   {% endif %}
 </div>
 
-<div class="card">
+<div class="card" id="history">
   <h2>Change history</h2>
   {% if events %}
   <table>

@@ -1,15 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Dashboard{% if teams %}
-<div class="card">
-  <h2>Open items per team <span class="muted">· newest revision of each routed CR</span></h2>
-  <table><tr><th>Team</th><th class="num">To decide</th><th class="num">High</th><th class="num">Reopened</th><th class="num">Pre-filtered</th><th class="num">Decided (7 days)</th></tr>
-  {% for o in teams %}<tr><td><a href="{{ url_for('queue', module=o.module) }}">{{ o.lead }}</a> <span class="muted">{{ o.module }}</span></td>
-    <td class="num">{{ o.to_decide }}</td><td class="num" style="color:var(--bad)">{{ o.high }}</td><td class="num">{{ o.reopened }}</td>
-    <td class="num">{{ o.prefiltered }}</td><td class="num">{{ o.decided_week }}</td></tr>{% endfor %}
-  </table>
-</div>
-{% endif %}
-{% endblock %}
+{% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1>Dashboard</h1>
 <p class="sub">Weekly changes to the CRs on the {{ cfg.specs|length }} specs you watch.</p>
@@ -44,26 +34,16 @@ Weekly runs then report only what changed after today.</div>
 
 <div class="grid two">
   <div>
-    <div class="card">
-      <h2>Specs</h2>
-      <table>
-        <tr><th>Spec</th><th class="num">CRs stored</th><th class="num">Approved at TSG</th>
-            <th class="num">New</th><th class="num">New rev</th><th class="num">Status</th><th></th></tr>
-        {% for s in overview %}
-        <tr>
-          <td><strong>TS {{ s.spec }}</strong></td>
-          <td class="num">{{ "{:,}".format(s.stored) }}</td>
-          <td class="num">{{ "{:,}".format(s.approved) }}</td>
-          <td class="num {{ 'zero' if not s.new }}">{{ s.new }}</td>
-          <td class="num {{ 'zero' if not s.revised }}">{{ s.revised }}</td>
-          <td class="num {{ 'zero' if not s.status_change }}">{{ s.status_change }}</td>
-          <td class="nowrap"><a href="{{ url_for('crs', spec=s.spec) }}">Search</a>
-              {% if last_run and s.changes %} · <a href="{{ url_for('digest', run_id=last_run.run_id) }}#spec-{{ s.spec }}">Digest</a>{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </table>
-      <p class="muted" style="margin:8px 0 0">New / New rev / Status = changes found in the last weekly run.</p>
-    </div>
+{% if teams %}
+<div class="card" id="teams">
+  <h2>Open items per team <span class="muted">· newest revision of each routed CR</span></h2>
+  <div class="scroll"><table><tr><th>Team</th><th class="num">To decide</th><th class="num">High</th><th class="num">Reopened</th><th class="num">Pre-filtered</th><th class="num">Decided (7 days)</th></tr>
+  {% for o in teams %}<tr><td><a href="{{ url_for('queue', module=o.module) }}">{{ o.lead }}</a> <span class="muted">{{ o.module }}</span></td>
+    <td class="num">{{ o.to_decide }}</td><td class="num" style="color:var(--bad)">{{ o.high }}</td><td class="num">{{ o.reopened }}</td>
+    <td class="num">{{ o.prefiltered }}</td><td class="num">{{ o.decided_week }}</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endif %}
 
     <div class="card">
       <h2>Latest changes {% if last_run %}<span class="muted">· run #{{ last_run.run_id }}</span>{% endif %}</h2>
@@ -86,6 +66,27 @@ Weekly runs then report only what changed after today.</div>
       {% else %}
       <p class="empty">{% if last_run %}No changes in the last run.{% else %}Changes appear here after the first weekly run.{% endif %}</p>
       {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Specs</h2>
+      <table>
+        <tr><th>Spec</th><th class="num">CRs stored</th><th class="num">Approved at TSG</th>
+            <th class="num">New</th><th class="num">New rev</th><th class="num">Status</th><th></th></tr>
+        {% for s in overview %}
+        <tr>
+          <td><strong>TS {{ s.spec }}</strong></td>
+          <td class="num">{{ "{:,}".format(s.stored) }}</td>
+          <td class="num">{{ "{:,}".format(s.approved) }}</td>
+          <td class="num {{ 'zero' if not s.new }}">{{ s.new }}</td>
+          <td class="num {{ 'zero' if not s.revised }}">{{ s.revised }}</td>
+          <td class="num {{ 'zero' if not s.status_change }}">{{ s.status_change }}</td>
+          <td class="nowrap"><a href="{{ url_for('crs', spec=s.spec) }}">Search</a>
+              {% if last_run and s.changes %} · <a href="{{ url_for('digest', run_id=last_run.run_id) }}#spec-{{ s.spec }}">Digest</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      <p class="muted" style="margin:8px 0 0">New / New rev / Status = changes found in the last weekly run.</p>
     </div>
   </div>
 
