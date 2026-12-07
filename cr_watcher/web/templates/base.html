@@ -25,6 +25,19 @@
   {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
   {% block content %}{% endblock %}
 </main>
+<script>
+// Phase 12.3: remember "Your name" in this browser and fill it in on every form,
+// so a lead types it once. localStorage keeps it only on this PC; wrapped in try
+// because some locked-down browsers refuse storage.
+(function () {
+  let saved = "";
+  try { saved = localStorage.getItem("crw-name") || ""; } catch (e) {}
+  document.querySelectorAll('input[name="who"]').forEach((el) => {
+    if (!el.value && saved) el.value = saved;
+    el.addEventListener("change", () => { try { localStorage.setItem("crw-name", el.value.trim()); } catch (e) {} });
+  });
+})();
+</script>
 <footer>cr-watcher {{ version }} · Rel-{{ cfg.min_release }}–{{ cfg.max_release }} · {{ cfg.specs|length }} specs · data from portal.3gpp.org</footer>
 {% block scripts %}{% endblock %}
 </body>
