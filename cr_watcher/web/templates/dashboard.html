@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
+<header class="pagehead">
 <h1>Dashboard</h1>
 <p class="sub">Weekly changes to the CRs on the {{ cfg.specs|length }} specs you watch.</p>
+</header>
 
 {% if total == 0 %}
 <div class="callout"><strong>Start here:</strong> no baseline yet. Click <strong>Create baseline</strong> to store today's CR lists.

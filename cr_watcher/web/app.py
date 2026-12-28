@@ -379,6 +379,9 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
                             "request_delay_s": delay, "cache_ttl_hours": ttl})
                 header = ("# 3GPP CR watcher - configuration. Last saved from the web UI on "
                           f"{datetime.now():%d %b %Y %H:%M}.\n# Paths are relative to this file.\n")
+                # Phase 12.10: the dump drops comments, so keep the previous file next to it first
+                cfg_path.with_name(cfg_path.name + ".bak").write_text(cfg_path.read_text(encoding="utf-8"),
+                                                                     encoding="utf-8")
                 cfg_path.write_text(header + yaml.safe_dump(raw, sort_keys=False, allow_unicode=True),
                                     encoding="utf-8")
                 state["cfg"] = load_config(cfg_path)
@@ -392,7 +395,33 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         return render_template("settings.html", errors=errors, form=form, cfg_path=cfg_path,
                                all_cats=VALID_CATS, raw_output_dir=raw_now.get("output_dir", "reports/"),
                                tasks=list(TASKS.values()), job=state["jobs"].current, sources=sources,
-                               **routing_panel())
+                               **routing_panel(), **status_panel())
+
+    def status_panel() -> dict:
+        """Phase 12.10: the four status tiles at the top of Settings (AI, email, routing, data)."""
+        from cr_watcher.summarize import make_client
+        cfg = state["cfg"]
+        _, ai_off = make_client(cfg)
+        owners, _, err = routing_files()
+        con = db()
+        try:
+            crs = con.execute("SELECT COUNT(*) FROM (SELECT DISTINCT spec, cr_no FROM cr)").fetchone()[0]
+            last = con.execute("SELECT started_at FROM run WHERE kind='run' AND finished_at IS NOT NULL "
+                               "ORDER BY run_id DESC LIMIT 1").fetchone()
+            covers = con.execute("SELECT COUNT(*) FROM cr_cover WHERE status IN ('ok','partial')").fetchone()[0]
+        finally:
+            con.close()
+        llm = cfg.llm
+        return {"status": {
+            "ai": {"on": not ai_off, "reason": ai_off, "provider": (llm.get("provider") or "anthropic"),
+                   "model": llm.get("model") or "claude-sonnet-5-5", "key_env": llm.get("api_key_env") or "ANTHROPIC_API_KEY"},
+            "mail": {"mode": cfg.mail_opt("mode"), "decision_mode": cfg.mail_opt("decision_mode"),
+                     "host": cfg.mail_opt("host"), "owner": cfg.mail_opt("owner_email"),
+                     "reminder_days": cfg.mail_opt("reminder_days")},
+            "routing": {"ok": not err, "error": err, "modules": len(owners.modules) if owners else 0,
+                        "rules": len(owners.rules) if owners else 0},
+            "data": {"crs": crs, "covers": covers, "last_run": last[0] if last else None},
+        }}
 
     def routing_panel() -> dict:
         """Phase 9 part of the Settings page: both files read-only plus the 'Test a CR' box."""

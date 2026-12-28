@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Record decision{% endblock %}
 {% block content %}
+<header class="pagehead">
 <h1>Record your decision</h1>
 <p class="sub">TS {{ info.key[0] }} CR {{ info.key[1] }} rev {{ info.key[2] }} – {{ cr.title }}</p>
+</header>
 <div class="card" style="max-width:640px">
   {% if used %}
   <p class="empty">This link was already used ({{ used.used_at|when }}). To change the decision, open the <a href="{{ url_for('cr_detail', spec=info.key[0], cr_no=info.key[1]) }}#decision">CR page</a>.</p>

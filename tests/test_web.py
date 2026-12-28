@@ -46,7 +46,7 @@ def run_job(app, client, kind, source):
 def test_empty_dashboard_offers_baseline(setup):
     _, client, _ = setup
     html = client.get("/", **HOST).get_data(as_text=True)
-    assert "Create baseline" in html and "DEMO MODE" in html
+    assert "Create baseline" in html and "Demo mode" in html
     for page in ("/digests", "/crs", "/settings"):
         assert client.get(page, **HOST).status_code == 200
 
@@ -120,3 +120,37 @@ def test_second_run_while_busy_is_rejected(setup, monkeypatch):
 def test_unknown_cr_is_404(setup):
     _, client, _ = setup
     assert client.get("/cr/38.331/0000", **HOST).status_code == 404
+
+
+# ---- Phase 12.10: the refreshed look ----
+
+def test_sidebar_marks_the_current_page_and_every_page_has_a_header(setup):
+    app, client, _ = setup
+    for url, label in (("/", "Dashboard"), ("/crs", "Search CRs"), ("/settings", "Settings"), ("/outbox", "Outbox")):
+        html = client.get(url, **HOST).get_data(as_text=True)
+        assert '<aside class="side"' in html and '<header class="pagehead">' in html, url
+        # exactly one nav link is current, and it is this page's
+        assert html.count('aria-current="page"') == 1, url
+        assert re.search(r'aria-current="page"[^>]*>.*?' + label, html, re.S), url
+    assert "plex-sans-400.woff2" in client.get("/static/app.css", **HOST).get_data(as_text=True)
+
+
+def test_settings_shows_status_tiles_and_grouped_sections(setup):
+    app, client, _ = setup
+    html = client.get("/settings", **HOST).get_data(as_text=True)
+    for name in ("AI summaries", "Lead emails", "Routing", "Database"):
+        assert f'<span class="tname">{name}</span>' in html
+    assert "Preview files" in html                       # default mail mode: nothing is sent
+    for anchor in ("watch", "downloads", "digest", "maintenance", "routing", "elsewhere"):
+        assert f'href="#{anchor}"' in html and f'id="{anchor}"' in html
+    for group in ("Read from 3GPP", "AI", "Routing and email", "Housekeeping"):
+        assert f"<h3>{group}</h3>" in html
+    assert 'name="specs"' in html and "settings.js" in html   # textarea still the real field
+
+
+def test_saving_settings_keeps_a_backup_of_the_previous_file(setup):
+    app, client, cfg_file = setup
+    before = cfg_file.read_text(encoding="utf-8")
+    client.post("/settings", data={"specs": "38.331", "min_release": "18", "max_release": "21",
+                                   "csrf_token": csrf(client)}, **HOST)
+    assert (cfg_file.parent / "config.yaml.bak").read_text(encoding="utf-8") == before

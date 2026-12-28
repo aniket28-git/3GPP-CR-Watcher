@@ -1,10 +1,37 @@
 {% extends "base.html" %}
 {% block title %}Settings{% endblock %}
 {% block content %}
+<header class="pagehead">
 <h1>Settings</h1>
-<p class="sub">Saved to <code>{{ cfg_path }}</code>. The command line and the weekly task use the same file.</p>
+<p class="sub">Saved to <code>{{ cfg_path }}</code>. The command line and the scheduled tasks use the same file.</p>
+</header>
 
 {% if errors %}<div class="flash bad"><strong>Not saved:</strong><br>{{ errors|join("<br>"|safe) }}</div>{% endif %}
+
+{# ---- Phase 12.10: what is on and off, at a glance ---- #}
+{% set s = status %}
+<div class="statusrow">
+  <div class="tile {{ 'good' if s.ai.on else 'warn' }}">
+    <span class="tname">AI summaries</span>
+    <strong>{{ "On" if s.ai.on else "Off" }}</strong>
+    <span class="tline">{% if s.ai.on %}{{ s.ai.provider }} · {{ s.ai.model }}{% else %}{{ s.ai.reason }}{% endif %}</span>
+  </div>
+  <div class="tile {{ 'good' if s.mail.mode == 'smtp' else 'neutral' }}">
+    <span class="tname">Lead emails</span>
+    <strong>{{ "Sent by SMTP" if s.mail.mode == "smtp" else "Preview files" }}</strong>
+    <span class="tline">{% if s.mail.mode == "smtp" %}via {{ s.mail.host }}{% else %}written to the Outbox, nothing is sent{% endif %}; decisions by {{ "links" if s.mail.decision_mode == "links" else "reply" }}</span>
+  </div>
+  <div class="tile {{ 'good' if s.routing.ok else 'bad' }}">
+    <span class="tname">Routing</span>
+    <strong>{{ "Ready" if s.routing.ok else "Needs a fix" }}</strong>
+    <span class="tline">{% if s.routing.ok %}{{ s.routing.modules }} modules, {{ s.routing.rules }} rules{% else %}{{ s.routing.error }}{% endif %}</span>
+  </div>
+  <div class="tile neutral">
+    <span class="tname">Database</span>
+    <strong>{{ "{:,}".format(s.data.crs) }} CRs</strong>
+    <span class="tline">{{ s.data.covers }} cover sheets read; {% if s.data.last_run %}last weekly run {{ s.data.last_run|when }}{% else %}no weekly run yet{% endif %}</span>
+  </div>
+</div>
 
 {# Values: what was just submitted (after an error) or the current config #}
 {% set v_specs = form.specs if form else cfg.specs|join(", ") %}
@@ -16,94 +43,184 @@
 {% set v_delay = form.request_delay_s if form else cfg.request_delay_s %}
 {% set v_ttl = form.cache_ttl_hours if form else cfg.cache_ttl_hours %}
 
-<form class="card" method="post" style="max-width:760px">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="settings-grid">
+  <nav class="snav" aria-label="Settings sections">
+    <a href="#watch">What to watch</a>
+    <a href="#downloads">Downloads</a>
+    <a href="#digest">Digest folder</a>
+    <a href="#maintenance">Maintenance</a>
+    <a href="#routing">Routing</a>
+    <a href="#elsewhere">AI, email and releases</a>
+  </nav>
 
-  <label class="field" for="specs">Specs to watch <span class="hint">comma or space separated, e.g. 24.501, 38.331</span></label>
-  <textarea id="specs" name="specs" rows="2">{{ v_specs }}</textarea>
+  <div class="scol">
+    <form method="post" class="sform">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-  <label class="field">Releases</label>
-  Rel-<input type="number" name="min_release" value="{{ v_min }}" min="8" max="30" style="width:70px">
-  to Rel-<input type="number" name="max_release" value="{{ v_max }}" min="8" max="30" style="width:70px">
-  <span class="hint">Set “from” to 17 to include Rel-17 (e.g. NB-NTN). After changing this, rebuild the baseline.</span>
+      <section class="card spanel" id="watch">
+        <h2>What to watch</h2>
+        <p class="lead">The specs and releases fetched every week. Changing them takes effect on the next run.</p>
 
-  <label class="field">Categories listed first in the digest</label>
-  <div class="checks">{% for c in all_cats %}<label><input type="checkbox" name="categories_first" value="{{ c }}" {{ 'checked' if c in v_cats }}> {{ c }}</label>{% endfor %}</div>
+        <div class="frow">
+          <label class="flabel" for="specs">Specs</label>
+          <div class="fctl">
+            <div id="specchips" class="specchips" aria-live="polite"></div>
+            <div class="specadd js-only">
+              <input type="text" id="specadd" placeholder="Add a spec, e.g. 38.304" size="18" aria-label="Spec number to add">
+              <button type="button" class="btn small" id="specaddbtn">Add</button>
+              <span class="hint" id="specmsg"></span>
+            </div>
+            <textarea id="specs" name="specs" rows="2" class="specsbox">{{ v_specs }}</textarea>
+            <span class="hint">Spec numbers such as 24.501 or 38.331.</span>
+          </div>
+        </div>
 
-  <label class="field" for="proxy">Proxy <span class="hint">leave empty for a direct connection or the HTTPS_PROXY variable</span></label>
-  <input type="text" id="proxy" name="proxy" value="{{ v_proxy }}" placeholder="http://proxy.company:8080" size="40">
+        <div class="frow">
+          <span class="flabel">Releases</span>
+          <div class="fctl">
+            <div class="relrange">
+              <label>From Rel-<input type="number" name="min_release" value="{{ v_min }}" min="8" max="30"></label>
+              <label>to Rel-<input type="number" name="max_release" value="{{ v_max }}" min="8" max="30"></label>
+            </div>
+            <span class="hint">Set “from” to 17 to include Rel-17 (for example NB-NTN). After changing it, create the baseline again on the dashboard.</span>
+          </div>
+        </div>
 
-  <label class="field" for="output_dir">Digest folder <span class="hint">relative to the config file, or a full path such as a shared drive</span></label>
-  <input type="text" id="output_dir" name="output_dir" value="{{ v_out }}" size="60">
+        <div class="frow">
+          <span class="flabel">Listed first in the digest</span>
+          <div class="fctl">
+            <div class="pills">{% for c in all_cats %}<label class="pill"><input type="checkbox" name="categories_first" value="{{ c }}" {{ 'checked' if c in v_cats }}><span>Cat {{ c }}</span></label>{% endfor %}</div>
+            <span class="hint">F correction, A mirror, B addition, C functional change, D editorial.</span>
+          </div>
+        </div>
+      </section>
 
-  <label class="field">Politeness and cache</label>
-  <input type="number" step="0.5" min="0" name="request_delay_s" value="{{ v_delay }}" style="width:80px"> seconds between page downloads ·
-  <input type="number" step="1" min="0" name="cache_ttl_hours" value="{{ v_ttl }}" style="width:80px"> hours to reuse downloaded pages
+      <section class="card spanel" id="downloads">
+        <h2>Downloads</h2>
+        <p class="lead">How the tool reaches portal.3gpp.org and the 3GPP file server.</p>
+        <div class="frow">
+          <label class="flabel" for="proxy">Proxy</label>
+          <div class="fctl">
+            <input type="text" id="proxy" name="proxy" value="{{ v_proxy }}" placeholder="http://proxy.company:8080" class="wide">
+            <span class="hint">Leave empty for a direct connection or to use the HTTPS_PROXY variable.</span>
+          </div>
+        </div>
+        <div class="frow">
+          <span class="flabel">Pace and cache</span>
+          <div class="fctl">
+            <div class="relrange">
+              <label><input type="number" step="0.5" min="0" name="request_delay_s" value="{{ v_delay }}"> seconds between downloads</label>
+              <label><input type="number" step="1" min="0" name="cache_ttl_hours" value="{{ v_ttl }}"> hours to reuse a downloaded page</label>
+            </div>
+          </div>
+        </div>
+      </section>
 
-  <div class="actions" style="margin-top:22px">
-    <button class="btn primary" type="submit">Save settings</button>
-    <a class="btn" href="{{ url_for('settings') }}">Discard changes</a>
-  </div>
-</form>
+      <section class="card spanel" id="digest">
+        <h2>Digest folder</h2>
+        <p class="lead">Where the weekly HTML digest is written.</p>
+        <div class="frow">
+          <label class="flabel" for="output_dir">Folder</label>
+          <div class="fctl">
+            <input type="text" id="output_dir" name="output_dir" value="{{ v_out }}" class="wide">
+            <span class="hint">Relative to the config file, or a full path such as a shared drive.</span>
+          </div>
+        </div>
+      </section>
 
-<h2 id="maintenance" style="margin-top:28px">Maintenance</h2>
-<p class="sub">The same steps as the command-line commands, for CRs stored before a phase existed or after you edit a file.
-The weekly run already does all of this for new CRs. One job at a time; you can keep using the other pages meanwhile.
-{% if sources %}Source: {{ sources[0][0] }}.{% endif %}</p>
-<input type="hidden" id="source" value="0">
-<div class="card maint">
-  <table>
-  {% for t in tasks %}
-  <tr class="task" data-row="{{ t.key }}">
-    <td class="nowrap" style="width:230px"><button class="btn{{ ' primary' if loop.first }}" data-kind="{{ t.key }}">{{ t.label }}</button></td>
-    <td>{{ t.help }}
-      <div class="muted" style="margin-top:4px; display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center">
-        {% if t.limit is not none %}<label>Newest <input type="number" data-param="limit" value="{{ t.limit }}" min="1" max="{{ t.max_limit }}" style="width:80px"></label>{% endif %}
-        {% if t.no_ai_option %}<label><input type="checkbox" data-param="no_ai"> no AI</label>{% endif %}
-        {% if t.retry_option %}<label><input type="checkbox" data-param="retry"> also retry "not available"</label>{% endif %}
-        {% if t.network %}<span>downloads from 3GPP</span>{% endif %}
-        {% if t.uses_ai %}<span>uses AI{{ " (key needed)" if not t.no_ai_option }}</span>{% endif %}
+      <div class="savebar">
+        <span class="hint">Saving rewrites config.yaml without its comments; the previous file is kept as config.yaml.bak.</span>
+        <a class="btn" href="{{ url_for('settings') }}">Discard changes</a>
+        <button class="btn primary" type="submit">Save settings</button>
       </div>
-    </td>
-  </tr>
-  {% endfor %}
-  </table>
-  <div id="jobbox" style="display:none; margin-top:12px">
-    <div class="progress"><div id="bar"></div></div>
-    <div class="runmsg"><span id="msg"></span><span id="elapsed"></span></div>
-    <pre class="log" id="log"></pre>
-    <div id="result"></div>
+    </form>
+
+    {# ---- Phase 12.1 maintenance, grouped by what the steps do ---- #}
+    <section class="card spanel" id="maintenance">
+      <h2>Maintenance</h2>
+      <p class="lead">The same steps as the command-line commands, for CRs stored before a feature existed or after you edit a file.
+        The weekly run already does all of this for new CRs. One job runs at a time; you can keep using other pages meanwhile.
+        {% if sources %}Source: {{ sources[0][0] }}.{% endif %}</p>
+      <input type="hidden" id="source" value="0">
+      {% set groups = [("Read from 3GPP", ["covers", "reparse", "discussions"]), ("AI", ["summarize", "narrative"]),
+                       ("Routing and email", ["route", "emails", "revisits"]), ("Housekeeping", ["retag"])] %}
+      {% set by_key = {} %}{% for t in tasks %}{% set _ = by_key.update({t.key: t}) %}{% endfor %}
+      {% for gname, keys in groups %}
+      <div class="mgroup">
+        <h3>{{ gname }}</h3>
+        {% for k in keys if k in by_key %}{% set t = by_key[k] %}
+        <div class="task" data-row="{{ t.key }}">
+          <div class="tmain">
+            <strong>{{ t.label }}</strong>
+            <span class="thelp">{{ t.help }}</span>
+            <div class="topts">
+              {% if t.limit is not none %}<label>Newest <input type="number" data-param="limit" value="{{ t.limit }}" min="1" max="{{ t.max_limit }}"></label>{% endif %}
+              {% if t.no_ai_option %}<label class="chk"><input type="checkbox" data-param="no_ai"> No AI</label>{% endif %}
+              {% if t.retry_option %}<label class="chk"><input type="checkbox" data-param="retry"> Also retry “not available”</label>{% endif %}
+              {% if t.network %}<span class="flag net">Downloads from 3GPP</span>{% endif %}
+              {% if t.uses_ai %}<span class="flag ai">Uses AI{{ ", key needed" if not t.no_ai_option }}</span>{% endif %}
+            </div>
+          </div>
+          <button class="btn" data-kind="{{ t.key }}">Run</button>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <div id="jobbox" style="display:none">
+        <div class="progress"><div id="bar"></div></div>
+        <div class="runmsg"><span id="msg"></span><span id="elapsed"></span></div>
+        <pre class="log" id="log"></pre>
+        <div id="result"></div>
+      </div>
+    </section>
+
+    {# ---- Phase 9 routing ---- #}
+    <section class="card spanel" id="routing">
+      <h2>Routing</h2>
+      <p class="lead">Which module lead gets each CR. Edit <code>owners.yaml</code> and <code>product.yaml</code> in a text editor;
+        the next run re-routes. Reassignments made by leads are always kept.</p>
+      {% if routing_error %}<div class="flash bad"><strong>Routing files have a problem:</strong> {{ routing_error }}</div>
+      {% else %}<div class="flash ok">Both files are valid.</div>{% endif %}
+
+      <form class="testbox" method="get" action="{{ url_for('settings') }}#routing">
+        <h3>Test a CR</h3>
+        <div class="testgrid">
+          <label>Spec<input name="t_spec" value="{{ t.spec }}" placeholder="38.331"></label>
+          <label>CR<input name="t_cr" value="{{ t.cr }}" placeholder="5618"></label>
+          <label>Rev<input name="t_rev" value="{{ t.rev }}" placeholder="latest"></label>
+          <label>Clauses (what if)<input name="t_clauses" value="{{ t.clauses }}" placeholder="5.3.5.3, 6.3.2"></label>
+          <label>Features (what if)<input name="t_features" value="{{ t.features }}" placeholder="NTN"></label>
+          <label>Work item (what if)<input name="t_wi" value="{{ t.wi }}" placeholder="NR_NTN_enh-Core"></label>
+        </div>
+        <button class="btn primary" type="submit">Test routing</button>
+      </form>
+      {% if test %}
+      <div class="testresult">
+        <p style="margin-top:0">{% if test.found %}TS {{ test.cr.spec }} CR {{ test.cr.cr_no }} rev {{ test.cr.rev }}: {{ test.cr.title }}{% else %}<span class="muted">Not a stored CR, so only the values typed in are used.</span>{% endif %}<br>
+          <span class="muted">Clauses: {{ test.clauses or "none" }}; features: {{ test.features|join(", ") or "none" }}; work item: {{ test.cr.wi or "none" }}</span></p>
+        <p>Owner: <strong>{{ test.owner_lead }}</strong> ({{ test.owner }}){% if test.notify %}, also notify {{ test.notify|join(", ") }}{% endif %}.
+          Rule: <strong>{{ test.rule_id }}</strong>{% if test.source == "fallback" %} <span class="muted">(in a real run the AI may suggest an owner first)</span>{% endif %}</p>
+        <p>{% if test.prefiltered %}<span class="pre-badge">Pre-filtered</span> {{ test.reason }}{% else %}Not pre-filtered.{% endif %}</p>
+        <details><summary>Rules checked, in order</summary><ol class="muted">{% for line in test.trace %}<li>{{ line }}</li>{% endfor %}</ol></details>
+      </div>
+      {% endif %}
+      {% for name, (path, text) in routing_files.items() %}
+      <details class="yamlfile"><summary><strong>{{ name }}.yaml</strong> <span class="muted">{{ path }}</span></summary><pre class="yaml">{{ text }}</pre></details>
+      {% endfor %}
+    </section>
+
+    <section class="card spanel" id="elsewhere">
+      <h2>AI, email and releases</h2>
+      <p class="lead">These are set in <code>config.yaml</code> with a text editor; passwords and keys stay in environment variables.</p>
+      <dl class="kv">
+        <dt>AI provider</dt><dd><code>llm:</code> {{ s.ai.provider }}, model {{ s.ai.model }}; key from the variable <code>{{ s.ai.key_env }}</code></dd>
+        <dt>Lead emails</dt><dd><code>mail:</code> mode {{ s.mail.mode }}, decisions by {{ s.mail.decision_mode }}, one reminder after {{ s.mail.reminder_days }} days{% if s.mail.owner %}, overview to {{ s.mail.owner }}{% endif %}</dd>
+        <dt>SW releases</dt><dd><code>sw_releases:</code> {% for name, due in cfg.sw_releases.items() %}{{ name }} due {{ due or "no date" }}{{ "; " if not loop.last }}{% else %}none yet{% endfor %}</dd>
+        <dt>Team profile</dt><dd><code>team_profile:</code> the description the AI judges impact against</dd>
+      </dl>
+    </section>
   </div>
 </div>
-
-<h2 id="routing" style="margin-top:28px">Routing (Phase 9)</h2>
-<p class="sub">Read-only here: edit these two files in a text editor; the next run re-routes. Manual reassignments are always kept.</p>
-{% if routing_error %}<div class="flash bad"><strong>Routing files have a problem:</strong> {{ routing_error }}</div>
-{% else %}<div class="flash ok">Both files are valid.</div>{% endif %}
-
-<form class="card filters" method="get" action="{{ url_for('settings') }}#routing">
-  <strong style="width:100%">Test a CR</strong>
-  <label>Spec<input name="t_spec" value="{{ t.spec }}" placeholder="38.331" size="8"></label>
-  <label>CR<input name="t_cr" value="{{ t.cr }}" placeholder="5618" size="6"></label>
-  <label>Rev<input name="t_rev" value="{{ t.rev }}" placeholder="latest" size="4"></label>
-  <label>Clauses (what if)<input name="t_clauses" value="{{ t.clauses }}" placeholder="5.3.5.3, 6.3.2" size="16"></label>
-  <label>Features (what if)<input name="t_features" value="{{ t.features }}" placeholder="NTN" size="10"></label>
-  <label>Work item (what if)<input name="t_wi" value="{{ t.wi }}" placeholder="NR_NTN_enh-Core" size="14"></label>
-  <button class="btn primary" type="submit">Test</button>
-</form>
-{% if test %}
-<div class="card">
-  <p style="margin-top:0">{% if test.found %}TS {{ test.cr.spec }} CR {{ test.cr.cr_no }} rev {{ test.cr.rev }} – {{ test.cr.title }}{% else %}<span class="muted">Not a stored CR – using only the values typed in.</span>{% endif %}<br>
-    <span class="muted">Clauses: {{ test.clauses or "–" }} · features: {{ test.features|join(", ") or "–" }} · work item: {{ test.cr.wi or "–" }}</span></p>
-  <p>Owner: <strong>{{ test.owner_lead }}</strong> ({{ test.owner }}){% if test.notify %} · notify {{ test.notify|join(", ") }}{% endif %}
-    · <strong>{{ test.rule_id }}</strong>{% if test.source == "fallback" %} <span class="muted">(in a real run the AI may suggest an owner first)</span>{% endif %}</p>
-  <p>{% if test.prefiltered %}<span class="pre-badge">Pre-filtered</span> {{ test.reason }}{% else %}Not pre-filtered.{% endif %}</p>
-  <details><summary>Rules checked, in order</summary><ol class="muted">{% for line in test.trace %}<li>{{ line }}</li>{% endfor %}</ol></details>
-</div>
-{% endif %}
-{% for name, (path, text) in routing_files.items() %}
-<div class="card"><h2>{{ name }}.yaml <span class="muted">· {{ path }}</span></h2><pre class="yaml">{{ text }}</pre></div>
-{% endfor %}
 {% endblock %}
 
 {% block scripts %}
@@ -112,4 +229,5 @@ The weekly run already does all of this for new CRs. One job at a time; you can 
                  digestUrl: "{{ url_for('digest', run_id=0) }}".replace(/0$/, ""), page: "settings" };
 </script>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
+<script src="{{ url_for('static', filename='settings.js') }}"></script>
 {% endblock %}

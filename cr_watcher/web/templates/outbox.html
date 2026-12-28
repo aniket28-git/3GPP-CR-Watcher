@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Outbox{% endblock %}
 {% block content %}
+<header class="pagehead">
 <h1>Outbox</h1>
 <p class="sub">{% if mode == "smtp" %}Emails are sent through SMTP; the log below lists them.{% else %}<strong>Preview mode:</strong> nothing is sent. Each email is written to <code>{{ root }}</code> as .html (shown here) and .eml (opens in Outlook).{% endif %}</p>
+</header>
 {% for r in runs %}
 <div class="card"><h2>{{ r.name }}</h2>
   {% for f in r.files %}<div><a href="{{ url_for('outbox_file', run=r.name, name=f) }}" target="_blank">{{ f }}</a></div>{% else %}<p class="empty">No files.</p>{% endfor %}

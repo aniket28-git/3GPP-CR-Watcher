@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Digests{% endblock %}
 {% block content %}
+<header class="pagehead">
 <h1>Digests</h1>
 <p class="sub">Every run, newest first. Weekly runs have a digest; baselines only store the state.</p>
+</header>
 <div class="card">
   {% if runs %}
   <table>
