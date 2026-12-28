@@ -285,6 +285,14 @@ A passage is each paragraph that mentions one of the CR's TDoc numbers, plus up 
 
 Set `discussions: false` in `config.yaml` to switch the step off.
 
+## Look and Settings page (Phase 12.10)
+
+The web UI has a left sidebar grouped by what you do: **Daily work** (Dashboard, This week, My queue, Search CRs), **Tracking** (Releases, Digests, Impact) and **Admin** (Outbox, Settings). Each page opens with a dark header naming the page. On a narrow window or a phone the sidebar becomes a bar along the top. The fonts (IBM Plex Sans, under the SIL Open Font License) are bundled in `cr_watcher/web/static/fonts`, so the look is the same offline and behind the office proxy.
+
+**Settings** now starts with four status tiles: whether AI summaries are on (and why not), whether lead emails are preview files or sent by SMTP, whether the routing files are valid, and how many CRs are stored. A menu on the left jumps to each section. Watched specs show as chips grouped by series (NAS, NR, LTE, other): click × to remove one, or type a number and press Add, then **Save settings**. Category pills choose which CR categories are listed first. Maintenance steps are grouped by what they do, and the routing files are folded away until you open them.
+
+Saving from the page rewrites `config.yaml` without its comments, so the previous file is kept next to it as `config.yaml.bak`. After updating, restart `start_ui.bat` and press Ctrl+F5 in the browser once.
+
 ## Release readiness (Phase 12.9)
 
 **Releases** in the menu answers "what does each SW release still have to carry from 3GPP?".

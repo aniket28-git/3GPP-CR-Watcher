@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Releases{% endblock %}
 {% block content %}
+<header class="pagehead">
 <h1>Release readiness</h1>
 <p class="sub">CRs a lead decided “Needs implementation”, grouped by the target SW release typed with the decision.
   A CR is <strong>done</strong> once its decision is changed to “Already implemented”.
   {% if r.totals.planned %}{{ r.totals.planned }} planned · {{ r.totals.open }} open{% if r.totals.overdue %} · <span style="color:var(--bad)">{{ r.totals.overdue }} overdue</span>{% endif %}.{% endif %}</p>
+</header>
 
 {% if not r.releases %}
 <div class="card"><p class="empty">No CR is planned for a release yet. When a lead decides “Needs implementation” and types the target SW release

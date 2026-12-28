@@ -3,10 +3,12 @@
 {% block content %}
 {% set latest = revs[-1] %}
 <p class="muted" style="margin:0 0 4px"><a href="{{ url_for('crs', spec=spec) }}">← CRs on TS {{ spec }}</a></p>
+<header class="pagehead">
 <h1>TS {{ spec }} · CR {{ "(no number yet)" if cr_no.startswith("TBD:") else cr_no }}</h1>
 <p class="sub">{{ latest.title }} · <span class="cat {{ 'first' if latest.category in cfg.categories_first }}">Cat {{ latest.category }}</span>
   · {{ latest.release }} · against v{{ latest.from_ver }}
   {% if latest.portal_cr_id %} · <a href="{{ cr_details.format(latest.portal_cr_id) }}" target="_blank">CR details on the portal</a>{% endif %}</p>
+</header>
 
 <p style="margin:-12px 0 18px">{% if level %}<span class="imp {{ level }}" style="margin-right:6px">{{ level }} impact</span>{% endif %}{% for g in tags.generation %}<a class="tag g" href="{{ url_for('crs', gen=g) }}">{{ g }}</a>{% endfor %}{% for l in tags.layer %}<a class="tag l" href="{{ url_for('crs', layer=l) }}">{{ l }}</a>{% endfor %}{% for f in tags.feature %}<a class="tag f" href="{{ url_for('crs', feature=f) }}">{{ f }}</a>{% endfor %}</p>
 

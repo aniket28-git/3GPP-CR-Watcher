@@ -6,8 +6,10 @@
 {{ url_for('queue', module=module, tab=t or tab, chip=cs) }}
 {%- endmacro %}
 <p class="muted" style="margin:0 0 4px"><a href="{{ url_for('queue_index') }}">← All modules</a></p>
+<header class="pagehead">
 <h1>My queue – {{ owners.lead(module) }} <span class="muted" style="font-size:15px;font-weight:400">({{ module }})</span></h1>
 <p class="sub">{{ total }} CRs routed to you (newest revision of each). Pre-filtered ones look irrelevant to the product: confirm them in one click.</p>
+</header>
 
 <div class="stats">
   <div class="card stat"><div class="k">To decide</div><div class="v">{{ counts.todo }}</div><div class="hint" style="color:var(--bad)">{{ counts.high }} High{% if counts.reopened %} · {{ counts.reopened }} reopened{% endif %}{% if counts.revisit %} · {{ counts.revisit }} revisit due{% endif %}</div></div>

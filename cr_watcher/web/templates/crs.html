@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Search CRs{% endblock %}
 {% block content %}
+<header class="pagehead">
 <h1>Search CRs</h1>
 <p class="sub">All stored CR revisions. "Text" searches title, work item, TDoc numbers, source companies and the CR number;
   "Words in the changes" searches the exact text the CRs change (e.g. T304, RRCReconfiguration, "shall not").</p>
+</header>
 
 <form class="card filters" method="get">
   <label>Text<input type="text" name="q" value="{{ filters.q }}" placeholder="e.g. NTN, R2-2609413, Qualcomm" size="26"></label>

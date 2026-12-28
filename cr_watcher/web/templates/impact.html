@@ -2,9 +2,11 @@
 {% block title %}Impact{% endblock %}
 {% block content %}
 {% set c, r, ro, d = m.coverage, m.reading, m.routing, m.decisions %}
+<header class="pagehead">
 <h1>Impact</h1>
 <p class="sub">What the tool has done so far, counted from its own database{% if c.since %} since {{ c.since.strftime("%d %b %Y") }} ({{ c.days }} days){% endif %}.
   Only the reading time is an estimate, based on the minutes per CR you enter below.</p>
+</header>
 
 <div class="impact-hero card">
   <p>The tool watches <strong>{{ c.specs }} specs</strong> and {{ "{:,}".format(c.crs) }} CRs. It has read
