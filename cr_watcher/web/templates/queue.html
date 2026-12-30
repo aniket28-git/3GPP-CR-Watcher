@@ -70,7 +70,7 @@
   <button class="btn small" name="action" value="monitor">Mark Monitor</button>
   <select name="owner" aria-label="Reassign to">{% for k, m in owners.modules.items() %}{% if k != module %}<option value="{{ k }}">{{ m.lead }}</option>{% endif %}{% endfor %}</select>
   <button class="btn small" name="action" value="reassign">Reassign</button>
-  <a class="btn small" href="{{ url_for('queue_export', module=module, tab=tab, chip=chips) }}">Export to Excel</a>
+  <a class="btn small" href="{{ url_for('queue_export', module=module, tab=tab, chip=chips) }}">{{ dl_icon }}Export to Excel</a>
   {% if counts.prefiltered %}<button class="btn small" name="action" value="confirm_prefiltered" style="margin-left:auto">Confirm all {{ counts.prefiltered }} pre-filtered as Not applicable</button>{% endif %}
 </div>
 </form>
