@@ -64,7 +64,7 @@ Weekly runs then report only what changed after today.</div>
         </tr>
         {% endfor %}
       </table>
-      <p style="margin:10px 0 0"><a class="btn small" href="{{ url_for('digest', run_id=last_run.run_id) }}">Open full digest</a></p>
+      <p style="margin:10px 0 0"><a class="btn small" href="{{ url_for('digest', run_id=last_run.run_id) }}">Open full digest</a> <a class="btn small" href="{{ url_for('digest', run_id=last_run.run_id, download=1) }}" title="Save the HTML file">{{ dl_icon }}Download</a></p>
       {% else %}
       <p class="empty">{% if last_run %}No changes in the last run.{% else %}Changes appear here after the first weekly run.{% endif %}</p>
       {% endif %}

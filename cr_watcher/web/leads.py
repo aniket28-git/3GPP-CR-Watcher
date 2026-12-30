@@ -297,7 +297,8 @@ def register(app, state, db, routing_files) -> None:
         runs = []
         if root.exists():
             for d in sorted((p for p in root.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime, reverse=True)[:20]:
-                runs.append({"name": d.name, "files": sorted(f.name for f in d.glob("*.html"))})
+                runs.append({"name": d.name, "files": sorted(f.name for f in d.glob("*.html")),
+                             "emls": {f.name for f in d.glob("*.eml")}})
         with store() as st:
             log = [dict(r) for r in st.db.execute("SELECT * FROM cr_mail ORDER BY id DESC LIMIT 60")]
         return render_template("outbox.html", runs=runs, log=log, mode=state["cfg"].mail_opt("mode"), root=root)
@@ -307,6 +308,12 @@ def register(app, state, db, routing_files) -> None:
         root = state["cfg"].outbox_dir.resolve()
         path = (root / run / name).resolve()
         # only .html files inside the outbox folder (no "../" tricks)
-        if root not in path.parents or path.suffix != ".html" or not path.exists():
+        if root not in path.parents or path.suffix not in (".html", ".eml") or not path.exists():
             abort(404)
-        return Response(path.read_text(encoding="utf-8"), mimetype="text/html")
+        if path.suffix == ".eml":   # Phase 12.11: the email itself, opens in Outlook
+            resp = Response(path.read_bytes(), mimetype="message/rfc822")
+        else:
+            resp = Response(path.read_text(encoding="utf-8"), mimetype="text/html")
+        if path.suffix == ".eml" or request.args.get("download"):
+            resp.headers["Content-Disposition"] = f'attachment; filename="{path.name}"'
+        return resp

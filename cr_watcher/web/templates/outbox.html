@@ -7,7 +7,9 @@
 </header>
 {% for r in runs %}
 <div class="card"><h2>{{ r.name }}</h2>
-  {% for f in r.files %}<div><a href="{{ url_for('outbox_file', run=r.name, name=f) }}" target="_blank">{{ f }}</a></div>{% else %}<p class="empty">No files.</p>{% endfor %}
+  {% for f in r.files %}<div class="obrow"><a href="{{ url_for('outbox_file', run=r.name, name=f) }}" target="_blank">{{ f }}</a>
+    <a class="dlink" href="{{ url_for('outbox_file', run=r.name, name=f, download=1) }}" title="Download {{ f }}">{{ dl_icon }}html</a>
+    {% if f[:-5] ~ ".eml" in r.emls %}<a class="dlink" href="{{ url_for('outbox_file', run=r.name, name=f[:-5] ~ '.eml') }}" title="Download the email; it opens in Outlook">{{ dl_icon }}eml</a>{% endif %}</div>{% else %}<p class="empty">No files.</p>{% endfor %}
 </div>
 {% else %}<div class="card"><p class="empty">No emails yet. They are written after each run (or with <a href="{{ url_for('settings') }}#maintenance">Settings → Maintenance → Rebuild emails</a>).</p></div>{% endfor %}
 {% if log %}

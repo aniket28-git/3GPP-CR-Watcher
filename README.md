@@ -285,6 +285,18 @@ A passage is each paragraph that mentions one of the CR's TDoc numbers, plus up 
 
 Set `discussions: false` in `config.yaml` to switch the step off.
 
+## Downloads from the UI (Phase 12.11)
+
+Everything that can be downloaded has a download icon:
+
+- **CR page → Revisions and Cover sheet:** each WG and TSG TDoc has **Word** (the .docx or .doc inside the zip) and **zip**. Discussion → Revision history has a zip icon per TDoc.
+- **Search CRs:** an icon next to each WG TDoc (Word) and TSG TDoc (zip).
+- **Dashboard and Digests:** **Download** saves the digest as an HTML file. Inside a digest opened in the UI, the zip links also go through the tool.
+- **My queue:** **Export to Excel**.
+- **Outbox:** each preview email as **html**, and as **eml**, which opens in Outlook.
+
+The portal's own download link sends the browser to the 3GPP file server, which refuses some file names (for example a `+` in the name gives "403 Forbidden"). That is why TDoc downloads did not work from the UI. They now go through the tool, which already handles those names: it uses the copy in `data/cache/tdocs` when there is one (instant for every CR whose cover sheet was read), otherwise it downloads the zip once and keeps it there. If a TDoc cannot be fetched, a page says why, with a link to open it on the portal.
+
 ## Look and Settings page (Phase 12.10)
 
 The web UI has a left sidebar grouped by what you do: **Daily work** (Dashboard, This week, My queue, Search CRs), **Tracking** (Releases, Digests, Impact) and **Admin** (Outbox, Settings). Each page opens with a dark header naming the page. On a narrow window or a phone the sidebar becomes a bar along the top. The fonts (IBM Plex Sans, under the SIL Open Font License) are bundled in `cr_watcher/web/static/fonts`, so the look is the same offline and behind the office proxy.

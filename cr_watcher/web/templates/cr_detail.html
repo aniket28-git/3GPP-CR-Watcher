@@ -106,11 +106,11 @@
     {% for r in revs %}
     <tr>
       <td><strong>{{ r.rev }}</strong></td>
-      <td class="nowrap">{% if r.wg_doc %}<a href="{{ tdoc_view.format(r.wg_doc) }}" target="_blank">{{ r.wg_doc }}</a> <a class="muted" href="{{ tdoc_dl.format(r.wg_doc) }}">[zip]</a>{% else %}<span class="muted">–</span>{% endif %}</td>
+      <td class="nowrap">{% if r.wg_doc %}<a href="{{ tdoc_view.format(r.wg_doc) }}" target="_blank">{{ r.wg_doc }}</a> <a class="dlink" href="{{ url_for('tdoc_file', tdoc=r.wg_doc, kind='word') }}" title="Download the Word file of {{ r.wg_doc }}">{{ dl_icon }}Word</a><a class="dlink" href="{{ url_for('tdoc_file', tdoc=r.wg_doc, kind='zip') }}" title="Download {{ r.wg_doc }}.zip">{{ dl_icon }}zip</a>{% else %}<span class="muted">–</span>{% endif %}</td>
       <td>{% if r.wg_status %}<span class="st {{ status_class(r.wg_status) }}">{{ r.wg_status }}</span>{% endif %}</td>
       <td class="nowrap">{{ r.wg_meeting }}</td>
       <td>{{ r.wg_source }}</td>
-      <td class="nowrap">{% if r.tsg_doc %}<a href="{{ tdoc_view.format(r.tsg_doc) }}" target="_blank">{{ r.tsg_doc }}</a> <a class="muted" href="{{ tdoc_dl.format(r.tsg_doc) }}">[zip]</a>{% else %}<span class="muted">–</span>{% endif %}</td>
+      <td class="nowrap">{% if r.tsg_doc %}<a href="{{ tdoc_view.format(r.tsg_doc) }}" target="_blank">{{ r.tsg_doc }}</a> <a class="dlink" href="{{ url_for('tdoc_file', tdoc=r.tsg_doc, kind='word') }}" title="Download the Word file of {{ r.tsg_doc }}">{{ dl_icon }}Word</a><a class="dlink" href="{{ url_for('tdoc_file', tdoc=r.tsg_doc, kind='zip') }}" title="Download {{ r.tsg_doc }}.zip">{{ dl_icon }}zip</a>{% else %}<span class="muted">–</span>{% endif %}</td>
       <td>{% if r.tsg_status %}<span class="st {{ status_class(r.tsg_status) }}">{{ r.tsg_status }}</span>{% endif %}</td>
       <td class="nowrap">{{ r.tsg_meeting }}</td>
       <td>{{ r.to_ver or "–" }}</td>
@@ -133,7 +133,7 @@
     {% if c.impact_analysis %}<dt>Impact analysis</dt><dd>{{ c.impact_analysis }}</dd>{% endif %}
   </dl>
   <p class="muted" style="margin:8px 0 0">From {{ c.source_file or "the cover sheet" }} in
-    <a href="{{ tdoc_view.format(c.wg_doc) }}" target="_blank">{{ c.wg_doc }}</a>{% if c.cover_date %} · dated {{ c.cover_date }}{% endif %}
+    <a href="{{ tdoc_view.format(c.wg_doc) }}" target="_blank">{{ c.wg_doc }}</a> <a class="dlink" href="{{ url_for('tdoc_file', tdoc=c.wg_doc, kind='word') }}" title="Download the Word file of {{ c.wg_doc }}">{{ dl_icon }}Word</a><a class="dlink" href="{{ url_for('tdoc_file', tdoc=c.wg_doc, kind='zip') }}" title="Download {{ c.wg_doc }}.zip">{{ dl_icon }}zip</a>{% if c.cover_date %} · dated {{ c.cover_date }}{% endif %}
     · read {{ c.fetched_at|when }}{% if c.status == "partial" %} · <span class="st hold">partial</span>{% endif %}</p>
   {% else %}
   <p class="empty">Cover sheet of {{ c.wg_doc or "this revision" }} not read: <span class="st hold">{{ c.status }}</span> {{ c.error }}</p>
@@ -273,7 +273,7 @@
     {% if disc.chain %}
     <h3 style="font-size:14px;margin:14px 0 4px">Revision history <span class="muted">(portal and TDoc list, exact)</span></h3>
     <table><tr><th>Rev</th><th>TDoc</th><th>Meeting</th><th>WG status</th><th>Revision of</th><th>Revised to</th><th>TSG</th><th>Remarks</th></tr>
-      {% for c in disc.chain %}<tr><td>{{ c.rev }}</td><td class="nowrap"><a href="{{ tdoc_view.format(c.tdoc) }}" target="_blank">{{ c.tdoc }}</a></td><td class="nowrap">{{ c.meeting }}</td>
+      {% for c in disc.chain %}<tr><td>{{ c.rev }}</td><td class="nowrap"><a href="{{ tdoc_view.format(c.tdoc) }}" target="_blank">{{ c.tdoc }}</a> <a class="dlink" href="{{ url_for('tdoc_file', tdoc=c.tdoc, kind='zip') }}" title="Download {{ c.tdoc }}.zip" aria-label="Download {{ c.tdoc }}.zip">{{ dl_icon }}</a></td><td class="nowrap">{{ c.meeting }}</td>
         <td>{% if c.status %}<span class="st {{ status_class(c.status) }}">{{ c.status }}</span>{% endif %}</td><td>{{ c.revision_of }}</td><td>{{ c.revised_to }}</td><td>{{ c.tsg }}</td><td class="muted">{{ c.remarks }}</td></tr>{% endfor %}
     </table>
     {% endif %}

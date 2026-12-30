@@ -31,6 +31,8 @@ from cr_watcher.config import DEFAULT_CONFIG, Config, load_config
 from cr_watcher.fetch import build_url
 from cr_watcher.report import CR_DETAILS, TDOC_DOWNLOAD, TDOC_VIEW, _status_class, build_context, render
 from cr_watcher.store import Store
+from cr_watcher.enrich import CoverError, TDocDownloader, pick_word_file
+from markupsafe import Markup
 from cr_watcher.routing import (RoutingError, effective_route, fallback_route, load_owners, load_product,
                                 prefilter, route)
 from cr_watcher.summarize import OVERRIDABLE, OVERRIDE_CHOICES, UE_LAYERS, effective
@@ -43,6 +45,11 @@ from cr_watcher.queue import collect, impact_level, team_overview
 
 SPEC_RE = re.compile(r"^\d{2}\.\d{3}(-\d+)?$")
 VALID_CATS = ["A", "B", "C", "D", "E", "F"]
+
+# Phase 12.11: one small "download" picture used next to everything that can be downloaded.
+# Markup(...) tells Jinja the text is safe HTML, so it is not escaped when inserted.
+DL_ICON = Markup('<svg class="dl" viewBox="0 0 24 24" aria-hidden="true">'
+                 '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>')
 
 
 def create_app(cfg: Config, config_path: Optional[Path] = None,
@@ -57,6 +64,7 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
         "cfg": cfg,
         "config_path": (config_path or DEFAULT_CONFIG).resolve(),
         "jobs": JobManager(),
+        "tdoc_lock": threading.Lock(),
     }
     sources: list[tuple[str, Optional[Path]]] = []
     if allow_live:
@@ -76,7 +84,8 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
     def inject() -> dict:
         return {"csrf_token": csrf_token, "version": __version__, "demo_mode": demo_mode,
                 "cfg": state["cfg"], "status_class": _status_class,
-                "tdoc_view": TDOC_VIEW, "tdoc_dl": TDOC_DOWNLOAD, "cr_details": CR_DETAILS}
+                "tdoc_view": TDOC_VIEW, "tdoc_dl": TDOC_DOWNLOAD, "cr_details": CR_DETAILS,
+                "dl_icon": DL_ICON}
 
     # ---- safety for a local web server ------------------------------------------
     @app.before_request
@@ -162,10 +171,55 @@ def create_app(cfg: Config, config_path: Optional[Path] = None,
             if run is None or run["kind"] != "run":
                 abort(404)
             html = render(build_context(st, state["cfg"], run_id))
+        if not request.args.get("download"):
+            # Phase 12.11: opened in the UI, the digest's zip links go through this server
+            # (the saved/emailed file keeps the portal links so it works on its own)
+            prefix = TDOC_DOWNLOAD.split("{}")[0]
+            html = re.sub(re.escape(prefix) + r"([A-Za-z0-9_-]+)", lambda m: url_for("tdoc_file", tdoc=m.group(1), kind="zip"), html)
         resp = Response(html, mimetype="text/html")
         if request.args.get("download"):
             day = run["started_at"][:10]
             resp.headers["Content-Disposition"] = f'attachment; filename="cr-digest-{day}-run{run_id}.html"'
+        return resp
+
+    # ---- Phase 12.11: TDoc downloads through this server ------------------------------------
+    # The portal's own download link sends the browser to the 3GPP file server, which refuses
+    # some file names (a '+' in the name gives 403). The tool already knows how to get those
+    # files (enrich.TDocDownloader: cache first, then the portal with the fixed-up spellings),
+    # so the UI downloads through it and keeps the zip in data/cache/tdocs for next time.
+    def tdoc_downloader() -> TDocDownloader:
+        if "tdoc_dl" not in state:
+            if allow_live:
+                state["tdoc_dl"] = TDocDownloader(state["cfg"])
+            else:   # demo: the saved zips next to the offline sources
+                dirs = []
+                for _, d in sources:
+                    if d is not None:
+                        dirs += [d, d / "coversheets", d.parent / "coversheets"]
+                state["tdoc_dl"] = TDocDownloader(state["cfg"], offline_dirs=dirs)
+        return state["tdoc_dl"]
+
+    @app.get("/tdoc/<tdoc>/<kind>")
+    def tdoc_file(tdoc: str, kind: str):
+        if kind not in ("zip", "word") or not re.fullmatch(r"[A-Za-z0-9_-]{3,40}", tdoc):
+            abort(404)
+        try:
+            with state["tdoc_lock"]:            # one download at a time, like the runs
+                body = tdoc_downloader().get_zip(tdoc)
+            if kind == "zip":
+                name, data, mime = f"{tdoc}.zip", body, "application/zip"
+            else:
+                inner, data = pick_word_file(body, tdoc)
+                name = Path(inner).name
+                mime = ("application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        if name.lower().endswith(".docx") else "application/msword")
+        except CoverError as exc:
+            return render_template("message.html", title=f"{tdoc} could not be downloaded",
+                                   text=f"{exc}. You can still open it on the 3GPP portal.",
+                                   link=TDOC_VIEW.format(tdoc), link_text=f"Open {tdoc} on the portal"), 502
+        resp = Response(data, mimetype=mime)
+        safe = re.sub(r'[^A-Za-z0-9._+ -]', "_", name)
+        resp.headers["Content-Disposition"] = f'attachment; filename="{safe}"'
         return resp
 
     # ---- CR search ---------------------------------------------------------------------------

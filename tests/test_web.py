@@ -154,3 +154,44 @@ def test_saving_settings_keeps_a_backup_of_the_previous_file(setup):
     client.post("/settings", data={"specs": "38.331", "min_release": "18", "max_release": "21",
                                    "csrf_token": csrf(client)}, **HOST)
     assert (cfg_file.parent / "config.yaml.bak").read_text(encoding="utf-8") == before
+
+
+# ---- Phase 12.11: downloads through the UI ----
+
+def test_tdoc_zip_and_word_download_through_the_ui(setup):
+    app, client, cfg_file = setup
+    z = client.get("/tdoc/R2-2509472/zip", **HOST)
+    assert z.status_code == 200 and z.data[:2] == b"PK"
+    assert 'filename="R2-2509472.zip"' in z.headers["Content-Disposition"]
+    w = client.get("/tdoc/R2-2509472/word", **HOST)
+    assert w.status_code == 200 and "attachment" in w.headers["Content-Disposition"]
+    assert w.headers["Content-Disposition"].rstrip('"').lower().endswith((".docx", ".doc"))
+
+
+def test_missing_tdoc_gives_a_clear_page_with_a_portal_link(setup):
+    app, client, _ = setup
+    r = client.get("/tdoc/R2-0000000/zip", **HOST)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 502 and "could not be downloaded" in html and "Open R2-0000000 on the portal" in html
+    assert client.get("/tdoc/..%2Fx/zip", **HOST).status_code == 404
+    assert client.get("/tdoc/R2-2509472/exe", **HOST).status_code == 404
+
+
+def test_download_icons_on_cr_page(setup):
+    app, client, _ = setup
+    run_job(app, client, "backfill", 0)
+    html = client.get("/cr/38.323/0151", **HOST).get_data(as_text=True)
+    assert '/tdoc/R2-2509472/word' in html and '/tdoc/R2-2509472/zip' in html and 'class="dl"' in html
+    assert "[zip]" not in html
+
+
+def test_digest_in_the_ui_downloads_zips_through_this_server(setup):
+    app, client, _ = setup
+    run_job(app, client, "backfill", 0)
+    job = run_job(app, client, "run", 1)
+    run_id = client.get("/digests", **HOST).get_data(as_text=True)
+    rid = int(re.search(r"/digest/(\d+)", run_id).group(1))
+    shown = client.get(f"/digest/{rid}", **HOST).get_data(as_text=True)
+    saved = client.get(f"/digest/{rid}?download=1", **HOST).get_data(as_text=True)
+    assert "DownloadTDoc.aspx" not in shown and "/tdoc/" in shown
+    assert "DownloadTDoc.aspx" in saved            # the saved file still works on its own

@@ -40,9 +40,9 @@
           {% if r.match %}<div class="cmatch"><span class="muted">{{ r.match.hits }} match{{ "" if r.match.hits == 1 else "es" }} in the changes{% if r.match.clause %} · {{ r.match.clause }}{% endif %}</span><br>
             {%- for kind, pieces in r.match.segments %}{% set tag = "ins" if kind == "ins" else ("del" if kind == "del" else "span") %}<{{ tag }} class="{{ 'd-ins' if kind == 'ins' else ('d-del' if kind == 'del' else '') }}">{% for text, hit in pieces %}{% if hit %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}</{{ tag }}>{% endfor %}</div>{% endif %}
           {% if r.route %}<div class="muted">→ {{ r.route.owner_lead or r.route.owner }}{% if r.route.source == "lead" %} ✎{% endif %}{% if r.route.prefiltered %} · <span class="pre-badge">pre-filtered: {{ r.route.reason }}</span>{% endif %}</div>{% endif %}</td>
-      <td class="nowrap"><a href="{{ tdoc_view.format(r.wg_doc) }}" target="_blank">{{ r.wg_doc }}</a><br>
+      <td class="nowrap"><a href="{{ tdoc_view.format(r.wg_doc) }}" target="_blank">{{ r.wg_doc }}</a> <a class="dlink" href="{{ url_for('tdoc_file', tdoc=r.wg_doc, kind='word') }}" title="Download the Word file of {{ r.wg_doc }}" aria-label="Download the Word file of {{ r.wg_doc }}">{{ dl_icon }}</a><br>
           {% if r.wg_status %}<span class="st {{ status_class(r.wg_status) }}">{{ r.wg_status }}</span>{% endif %} <span class="muted">{{ r.wg_meeting }}</span></td>
-      <td class="nowrap">{% if r.tsg_doc %}<a href="{{ tdoc_view.format(r.tsg_doc) }}" target="_blank">{{ r.tsg_doc }}</a><br>{% else %}<span class="muted">–</span><br>{% endif %}
+      <td class="nowrap">{% if r.tsg_doc %}<a href="{{ tdoc_view.format(r.tsg_doc) }}" target="_blank">{{ r.tsg_doc }}</a> <a class="dlink" href="{{ url_for('tdoc_file', tdoc=r.tsg_doc, kind='zip') }}" title="Download {{ r.tsg_doc }}.zip" aria-label="Download {{ r.tsg_doc }}.zip">{{ dl_icon }}</a><br>{% else %}<span class="muted">–</span><br>{% endif %}
           {% if r.tsg_status %}<span class="st {{ status_class(r.tsg_status) }}">{{ r.tsg_status }}</span>{% endif %} <span class="muted">{{ r.tsg_meeting }}</span></td>
       <td>{{ r.wg_source }}</td>
       <td class="nowrap muted">{{ r.first_seen|when }}</td>
